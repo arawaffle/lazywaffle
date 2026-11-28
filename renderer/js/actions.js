@@ -520,18 +520,21 @@ export function patchPomodoro(patch) {
   });
 }
 
-/* ───────── 테마: 이미지 배너 · 콘텐츠 배경(메시 팔레트 포함) · 스티커를 한 벌로 저장 ───────── */
+/* ───────── 테마: 이미지 배너 · 콘텐츠 배경(메시 팔레트 포함) · 스티커 · 전광판 배경색을 한 벌로 저장 ───────── */
 const themeOf = (s) => structuredClone({
   bannerFill: s.settings.banner.fill,
   background: s.settings.background,
   mesh: s.settings.mesh,
   stickers: s.stickers,
+  tickerColors: s.settings.tickerColors || {}, // 오늘의 일정 · 이번 주 목표 · 이번 달 목표 전광판
 });
 function putTheme(s, t) {
   s.settings.banner.fill = t.bannerFill;
   s.settings.background = t.background;
   s.settings.mesh = t.mesh;
   s.stickers = t.stickers;
+  // 전광판 색을 저장하기 전에 만든 테마는 지금 색을 그대로 둔다
+  if (t.tickerColors) s.settings.tickerColors = t.tickerColors;
 }
 
 export function saveTheme(name) {

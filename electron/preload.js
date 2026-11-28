@@ -28,8 +28,10 @@ contextBridge.exposeInMainWorld('desk', {
   installUpdate: () => ipcRenderer.send('desk:installUpdate'),
   quit: () => ipcRenderer.send('desk:quit'),
   notify: (title, body) => ipcRenderer.send('desk:notify', title, body),
+  setHitMap: (map) => ipcRenderer.send('desk:hitMap', map),
   onMode: (cb) => on('desk:mode', cb),
   onInfo: (cb) => on('desk:info', cb),
   onCommand: (cb) => on('desk:command', cb),
   onCovered: (cb) => on('desk:covered', cb),
+  onDesktopPress: (cb) => on('desk:desktopPress', cb),
 });

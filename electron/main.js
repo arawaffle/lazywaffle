@@ -304,7 +304,19 @@ function scheduleEmbed(onlyIfBlurred) {
 }
 
 /* ───────── mouse forwarding (wallpaper 모드 전용) ───────── */
-const mouse = { pressed: false, viaHook: false, hookSeenAt: 0, hovering: false, lastDown: 0, lastX: 0, lastY: 0, clicks: 0, moveTimer: null };
+const mouse = { pressed: false, viaHook: false, passing: false, hookSeenAt: 0, hovering: false, lastDown: 0, lastX: 0, lastY: 0, clicks: 0, moveTimer: null };
+
+/**
+ * 앱이 마우스를 받아야 하는 영역 (렌더러 hitmap.js 가 보낸 위젯 · 팝업 등의 사각형, CSS px).
+ * all: 화면 전체를 앱이 받음 — 렌더러가 아직 알려 주지 않았을 때도 (지금까지처럼) 전체를 앱이 받는다
+ */
+let hitMap = { all: true, rects: [] };
+function setHitMap(m) {
+  const ok = m && typeof m.all === 'boolean' && Array.isArray(m.rects) && m.rects.length <= 500
+    && m.rects.every((r) => Array.isArray(r) && r.length === 4 && r.every(Number.isFinite));
+  if (ok) hitMap = { all: m.all, rects: m.rects };
+}
+const inHitMap = (c) => hitMap.all || hitMap.rects.some(([l, t, r, b]) => c.x >= l && c.x < r && c.y >= t && c.y < b);
 
 // 창 위치·배율은 거의 바뀌지 않으므로 잠깐 캐시한다 (마우스가 움직일 때마다 Win32/Electron 호출을 줄임)
 let geoCache = { at: 0, rect: null, scale: 1 };
@@ -326,10 +338,32 @@ function send(ev) {
   if (win && !win.isDestroyed()) win.webContents.sendInputEvent(ev);
 }
 
-/** 이 지점의 왼쪽 클릭을 앱이 받아야 하는지: 바탕화면 모드 · 다른 창이 덮지 않음 · 바탕화면 아이콘 위가 아님 */
+/**
+ * 이 지점의 왼쪽 클릭을 앱이 받아야 하는지: 바탕화면 모드 · 다른 창이 덮지 않음 · 바탕화면 아이콘 위가 아님 · 위젯 등 앱 영역 안.
+ * 앱이 받지 않는 클릭은 탐색기로 가서 일반 바탕화면처럼 아이콘을 고르거나 끌어서 여러 개 선택할 수 있다.
+ */
 function appOwnsClick(pt, c) {
+  if (mode !== 'wallpaper' || !c.inside || !w32.isDesktopAt(pt, hwnd)) return false;
   // 아이콘 위의 클릭은 탐색기 몫(선택·실행·끌기) — 아이콘 밑의 위젯이 눌리지 않게 한다
-  return mode === 'wallpaper' && c.inside && w32.isDesktopAt(pt, hwnd) && !w32.desktopIconAt(pt);
+  if (w32.desktopIconAt(pt)) return false;
+  if (hitMap.all) return true;
+  // Alt 를 누른 채 끌면 위젯 위에서도 탐색기의 끌어서 선택 (빈 곳이 좁은 배치용)
+  if (w32.modifierKeys().includes('alt')) return false;
+  return inHitMap(c);
+}
+
+/**
+ * 바탕화면 위의 누름을 탐색기에 넘겼을 때(아이콘 클릭 · 끌어서 선택): 손을 뗄 때까지 앱에 마우스 이동을 보내지 않고
+ * (선택 사각형을 끄는 동안 위젯 호버가 반응하지 않게), 렌더러에는 '바깥을 눌렀다'만 알려 열린 팝오버 등을 닫게 한다.
+ */
+function passDown(pt, c) {
+  if (mode !== 'wallpaper' || !c.inside || !w32.isDesktopAt(pt, hwnd)) return;
+  mouse.passing = true;
+  if (mouse.hovering) {
+    mouse.hovering = false;
+    send({ type: 'mouseLeave', x: c.x, y: c.y });
+  }
+  if (win && !win.isDestroyed()) win.webContents.send('desk:desktopPress');
 }
 
 function pressDown(c, viaHook) {
@@ -360,11 +394,18 @@ function onHookButton(msg, pt) {
   mouse.hookSeenAt = Date.now();
   const c = toClient(pt);
   if (msg === w32.C.WM_LBUTTONUP) {
+    if (mouse.passing) {
+      mouse.passing = false;
+      return false;
+    }
     if (!mouse.pressed || !mouse.viaHook) return false;
     pressUp(c);
     return true;
   }
-  if (!appOwnsClick(pt, c)) return false;
+  if (!appOwnsClick(pt, c)) {
+    passDown(pt, c);
+    return false;
+  }
   pressDown(c, true);
   return true;
 }
@@ -378,8 +419,12 @@ function onRawMouse(raw) {
   const { RI_MOUSE_LEFT_DOWN, RI_MOUSE_LEFT_UP, RI_MOUSE_WHEEL, RI_MOUSE_HWHEEL } = w32.C;
 
   // 훅이 켜져 있으면 왼쪽 버튼은 훅이 맡는다 (훅이 가로챈 클릭도 Raw Input 은 그대로 오므로 두 번 보내지 않게)
-  if (raw.buttons & RI_MOUSE_LEFT_DOWN && !w32.mouseHookActive() && appOwnsClick(pt, c)) pressDown(c, false);
+  if (raw.buttons & RI_MOUSE_LEFT_DOWN && !w32.mouseHookActive()) {
+    if (appOwnsClick(pt, c)) pressDown(c, false);
+    else passDown(pt, c);
+  }
   if (raw.buttons & RI_MOUSE_LEFT_UP && mouse.pressed && !mouse.viaHook) pressUp(c);
+  if (raw.buttons & RI_MOUSE_LEFT_UP) mouse.passing = false;
   // 안전망: Windows 는 응답이 늦은 훅을 알리지 않고 떼어 버린다. 훅이 이 클릭을 못 봤으면 다시 건다 (rawGate 가 곧 다시 설치)
   if (raw.buttons & RI_MOUSE_LEFT_DOWN && w32.mouseHookActive()) {
     const at = Date.now();
@@ -407,7 +452,7 @@ function scheduleMove() {
   if (mouse.moveTimer) return;
   mouse.moveTimer = setTimeout(() => {
     mouse.moveTimer = null;
-    if (mode !== 'wallpaper' && !mouse.pressed) return;
+    if ((mode !== 'wallpaper' && !mouse.pressed) || mouse.passing) return;
     const p = w32.cursorPos();
     const cc = toClient(p);
     const over = cc.inside && w32.isDesktopAt(p, hwnd);
@@ -444,7 +489,10 @@ function installMouseForwarding() {
   rawGate = setInterval(() => {
     if (!win || win.isDestroyed()) return;
     noteForeground();
-    let want = mouse.pressed;
+    // 안전망: 탐색기에 넘긴 누름의 '뗌'을 놓쳤으면(버튼이 하나도 안 눌려 있음) 풀어 준다 (좌우 버튼을 바꾼 마우스도 고려해 둘 다 본다)
+    if (mouse.passing && !(w32.api.GetAsyncKeyState(0x01) & 0x8000) && !(w32.api.GetAsyncKeyState(0x02) & 0x8000)) mouse.passing = false;
+    // 탐색기에 넘긴 끌기 중에도 '뗌'을 받아야 하므로 훅 · Raw Input 을 유지한다
+    let want = mouse.pressed || mouse.passing;
     if (!want && mode === 'wallpaper') {
       const pt = w32.cursorPos();
       const c = toClient(pt);
@@ -544,6 +592,10 @@ function createWindow() {
   // 화면이 응답하지 않거나 렌더러가 죽으면 기록하고 복구
   win.on('unresponsive', () => log('renderer unresponsive'));
   win.on('responsive', () => log('renderer responsive again'));
+  // 화면을 다시 불러오는 동안은 영역을 모르므로 전체를 앱이 받는다 (hitmap.js 가 곧 다시 보냄)
+  win.webContents.on('did-start-loading', () => {
+    hitMap = { all: true, rects: [] };
+  });
   win.webContents.on('render-process-gone', (e, d) => {
     log('render process gone ' + d.reason);
     if (!quitting && win && !win.isDestroyed()) win.webContents.reload();
@@ -827,6 +879,7 @@ function registerIpc() {
   ipcMain.on('desk:openExternal', (e, url) => openExternal(url));
   ipcMain.on('desk:requestFocus', () => lift('renderer'));
   ipcMain.on('desk:releaseFocus', () => scheduleEmbed(false));
+  ipcMain.on('desk:hitMap', (e, m) => setHitMap(m));
   ipcMain.on('desk:setWallpaperMode', (e, on) => setWallpaperMode(on));
   ipcMain.on('desk:setAutostart', (e, on) => setAutostart(on));
   ipcMain.on('desk:openDataDir', () => shell.openPath(storage.dir));
