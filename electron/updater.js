@@ -16,8 +16,7 @@ const CHECK_EVERY = 6 * 60 * 60 * 1000;
  */
 function createUpdater({ enabled, log, onChange, onReady, beforeInstall }) {
   // status: idle | checking | none | downloading | ready | error
-  // notes: 받는 중 · 받아 둔 새 버전의 GitHub 릴리스 설명 (글자만) — 설정에서 다시 시작하기 전에 바뀐 점을 보여 준다
-  const state = { enabled, status: 'idle', version: null, notes: '', percent: 0, error: null, checkedAt: null };
+  const state = { enabled, status: 'idle', version: null, percent: 0, error: null, checkedAt: null };
   if (!enabled) return { state: () => ({ ...state }), check() {}, install() {}, start() {} };
 
   // 포터블에서는 불러오지도 않도록 여기서 require 한다
@@ -42,14 +41,14 @@ function createUpdater({ enabled, log, onChange, onReady, beforeInstall }) {
     if (state.status !== 'ready') set({ status: 'checking', error: null });
   });
   autoUpdater.on('update-not-available', () => set({ status: 'none', checkedAt: Date.now() }));
-  autoUpdater.on('update-available', (info) => set({ status: 'downloading', version: info.version, notes: notesText(info.releaseNotes), percent: 0, checkedAt: Date.now() }));
+  autoUpdater.on('update-available', (info) => set({ status: 'downloading', version: info.version, percent: 0, checkedAt: Date.now() }));
   autoUpdater.on('download-progress', (p) => {
     const percent = Math.floor(p.percent || 0);
     if (percent !== state.percent) set({ percent });
   });
   autoUpdater.on('update-downloaded', (info) => {
     const first = state.status !== 'ready';
-    set({ status: 'ready', version: info.version, notes: notesText(info.releaseNotes) || state.notes, percent: 100 });
+    set({ status: 'ready', version: info.version, percent: 100 });
     if (first) onReady(info.version);
   });
   autoUpdater.on('error', (err) => {
@@ -77,31 +76,6 @@ function createUpdater({ enabled, log, onChange, onReady, beforeInstall }) {
   }
 
   return { state: () => ({ ...state }), check, install, start };
-}
-
-/**
- * 릴리스 설명(electron-updater 는 GitHub 에서 HTML 로 받는다 · 여러 버전이면 배열) → 화면에 그대로 쓸 수 있는 글자.
- * 태그는 모두 걷어 내므로 렌더러에서 HTML 로 해석될 일이 없다.
- */
-function notesText(notes) {
-  const raw = Array.isArray(notes)
-    ? notes.map((n) => (n && n.note ? `v${n.version}\n${n.note}` : '')).filter(Boolean).join('\n\n')
-    : String(notes || '');
-  const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', '#39': "'" };
-  return raw
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<li[^>]*>/gi, '• ')
-    .replace(/<\/(p|li|h\d|div|ul|ol|tr)>/gi, '\n')
-    .replace(/<[^>]*>/g, '')
-    .replace(/&(#?\w+);/g, (m, k) => {
-      if (k in ENT) return ENT[k];
-      const code = /^#\d{1,7}$/.test(k) ? Number(k.slice(1)) : -1;
-      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : m;
-    })
-    .replace(/[ \t]+\n/g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim()
-    .slice(0, 4000);
 }
 
 /** 사용자에게 보여줄 짧은 오류 문구 */

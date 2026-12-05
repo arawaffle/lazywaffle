@@ -317,15 +317,9 @@ function updateText(u) {
 }
 function UpdateGroup({ u }) {
   const busy = u.status === 'checking' || u.status === 'downloading';
-  // 받는 중 · 받아 둔 새 버전의 바뀐 점 (GitHub 릴리스 설명, 글자만)
-  const pending = (u.status === 'downloading' || u.status === 'ready') && u.notes;
   return html`<fieldset class="set-group">
     <legend class="set-title">업데이트</legend>
     <p class="field-hint" role="status">${updateText(u)}</p>
-    ${pending && html`<details class="upd-notes" open=${u.status === 'ready'}>
-      <summary>v${u.version}에서 바뀐 점</summary>
-      <p class="upd-notes-text">${u.notes}</p>
-    </details>`}
     <div class="btn-row">
       ${u.status === 'ready'
         ? html`<button type="button" class="btn btn-sm" onClick=${() => shell.installUpdate()}><${Icon} name="refresh" size=${14} /> 다시 시작해 업데이트</button>`

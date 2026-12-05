@@ -136,15 +136,6 @@
 .path { font-family: Consolas, monospace; font-size: .68rem; word-break: break-all; }
 .ver { font-size: .7rem; display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
 
-/* 받아 둔 새 버전에서 바뀐 점 */
-.upd-notes { margin: .1rem 0 .5rem; font-size: .76rem; }
-.upd-notes summary { cursor: pointer; font-weight: 700; padding: .15rem 0; }
-.upd-notes-text {
-  margin-top: .3rem; padding: .55rem .7rem; max-height: 11rem; overflow-y: auto;
-  white-space: pre-wrap; line-height: 1.5; border-radius: var(--radius-sm);
-  background: var(--surface); border: 1px solid var(--line);
-}
-
 /* 주요 단축키 일람: 머리 아래를 덮는 패널 */
 .settings-keys {
   position: absolute; z-index: 5; left: .5rem; right: .5rem; top: 3rem; max-height: calc(100% - 3.5rem); overflow-y: auto;
