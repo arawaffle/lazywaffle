@@ -1,9 +1,8 @@
 // 한톳일기장: 하루 한 편의 그림일기. 위에는 사진(여러 장이면 메모처럼 화살표 · 점으로 넘기는 슬라이드), 아래에는 600자까지의 글.
 // 사진 틀은 높이 100~200px, 사진은 틀 높이에 맞추고 넘치는 너비는 가운데 기준으로 잘린다 (사진마다 편집기로 위치 · 확대).
 // 사진이 없으면 글만 보인다. 날씨 · 기분은 이모지로 고르고, 글자 꾸밈은 굵게 · 기울임 · 밑줄만 된다.
-// 쓴 날은 캘린더 날짜 옆에 기분 · 날씨 아이콘이 생기고, 누르면 여기서 그날 일기를 연다 (bus 'diary:show').
 // 머리의 화살표로 쓴 일기를 앞뒤로 넘겨 보고, '통계'에서 달마다 쓴 날과 가장 많았던 기분 · 날씨를 본다.
-import { html, useState, useEffect, useRef, useMemo, cx, useBus, useNow, useSize } from '../lib.js';
+import { html, useState, useEffect, useRef, useMemo, cx, useNow, useSize } from '../lib.js';
 import { useApp } from '../store.js';
 import { saveDiary, deleteDiary } from '../actions.js';
 import { pickAndCopyImage, storeImage } from '../storage.js';
@@ -17,7 +16,7 @@ const MAX_CHARS = 600;
 const MAX_IMAGES = 10;
 const IMAGE_MAX = 1600; // 긴 변 (px)
 
-export const WEATHERS = [
+const WEATHERS = [
   { v: 'sunny', e: '☀️', label: '맑음' },
   { v: 'partly', e: '⛅', label: '구름 조금' },
   { v: 'cloudy', e: '☁️', label: '흐림' },
@@ -27,7 +26,7 @@ export const WEATHERS = [
   { v: 'wind', e: '🌬️', label: '바람' },
   { v: 'fog', e: '🌫️', label: '안개' },
 ];
-export const MOODS = [
+const MOODS = [
   { v: 'great', e: '😆', label: '최고' },
   { v: 'good', e: '🙂', label: '좋음' },
   { v: 'love', e: '🥰', label: '설렘' },
@@ -37,7 +36,7 @@ export const MOODS = [
   { v: 'sad', e: '😢', label: '슬픔' },
   { v: 'angry', e: '😠', label: '화남' },
 ];
-export const find = (list, v) => list.find((x) => x.v === v) || null;
+const find = (list, v) => list.find((x) => x.v === v) || null;
 
 /* ───────── 글: 굵게 · 기울임 · 밑줄과 줄바꿈만 남긴다 ───────── */
 const ALLOWED = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'BR', 'DIV', 'P']);
@@ -185,17 +184,16 @@ const TOOLS = [
   { cmd: 'underline', label: '밑줄', text: 'U', cls: 'tool-u' },
 ];
 
+/** 날씨 · 기분 선택 상자: 첫 줄은 '안 고름' */
 function EmojiPick({ label, list, value, onChange }) {
-  return html`<div class="dy-pick" role="radiogroup" aria-label=${label}>
-    <span class="dy-pick-label">${label}</span>
-    <span class="dy-pick-list">
-      ${list.map((x) => html`<button type="button" key=${x.v} role="radio" aria-checked=${String(value === x.v)} title=${x.label} aria-label=${x.label}
-        class=${cx('dy-emo-btn', value === x.v && 'is-on')} onClick=${() => onChange(value === x.v ? null : x.v)}>${x.e}</button>`)}
-    </span>
-  </div>`;
+  return html`<select class=${cx('input input-sm dy-pick', !value && 'is-empty')} aria-label=${label} value=${value || ''}
+    onChange=${(e) => onChange(e.currentTarget.value || null)}>
+    <option value="">${label}</option>
+    ${list.map((x) => html`<option key=${x.v} value=${x.v}>${x.e} ${x.label}</option>`)}
+  </select>`;
 }
 
-function DiaryEditor({ date, entry, diaries, today, onDone, onCancel, dirtyRef }) {
+function DiaryEditor({ date, entry, diaries, today, onDone, onBusy }) {
   const ref = useRef(null);
   const snap = useRef(null);
   const composing = useRef(false);
@@ -208,7 +206,7 @@ function DiaryEditor({ date, entry, diaries, today, onDone, onCancel, dirtyRef }
   const [active, setActive] = useState({});
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
-  const touch = () => { dirtyRef.current = true; };
+  useEffect(() => onBusy(busy), [busy]); // 머리의 저장 버튼 (사진을 넣는 중에는 저장하지 않는다)
 
   const measure = () => ref.current.textContent.length;
   /** 입력 직전 상태(글 + 커서 자리)를 기억해 둔다 — 넘친 입력을 정확히 그 한 번만 되돌리려고 (브라우저 '되돌리기'는 여러 글자를 한꺼번에 지운다) */
@@ -253,7 +251,6 @@ function DiaryEditor({ date, entry, diaries, today, onDone, onCancel, dirtyRef }
         if (url) urls.push({ src: url });
       }
       setImages((v) => [...v, ...urls].slice(0, MAX_IMAGES));
-      touch();
     } finally {
       setBusy(false);
     }
@@ -264,7 +261,6 @@ function DiaryEditor({ date, entry, diaries, today, onDone, onCancel, dirtyRef }
       const url = await pickAndCopyImage(IMAGE_MAX);
       if (url) {
         setImages((v) => [...v, { src: url }].slice(0, MAX_IMAGES));
-        touch();
       }
     } finally {
       setBusy(false);
@@ -280,7 +276,7 @@ function DiaryEditor({ date, entry, diaries, today, onDone, onCancel, dirtyRef }
 
   /** 사진 편집기: 위젯이 작으면 위젯 옆에 띄운다 */
   function editImage(i, el) {
-    const paper = el.closest('.dy-editor').querySelector('.dy-paper');
+    const paper = el.closest('.dy-editor').querySelector('.dy-write'); // 글 칸 너비 = 읽기 화면의 사진 틀 너비
     const widget = el.closest('.w-diary');
     setEditing({ i, aspect: frameAspect(paper), placement: widget ? popoverPlacement(widget, 24, 26) : null });
   }
@@ -289,7 +285,6 @@ function DiaryEditor({ date, entry, diaries, today, onDone, onCancel, dirtyRef }
     ref.current.focus();
     document.execCommand(cmd, false, null);
     setActive((st) => ({ ...st, [cmd]: document.queryCommandState(cmd) }));
-    touch();
   }
 
   function save() {
@@ -299,16 +294,13 @@ function DiaryEditor({ date, entry, diaries, today, onDone, onCancel, dirtyRef }
       return;
     }
     saveDiary(day, { html: clean, images, weather, mood }, entry ? date : day);
-    dirtyRef.current = false;
     onDone(day);
   }
 
   const taken = day !== date && diaries[day];
-  return html`<form class="dy-editor" aria-label="일기 쓰기" onSubmit=${(e) => { e.preventDefault(); save(); }}>
-    <div class="dy-ed-top">
-      <input type="date" class="input input-sm dy-ed-date" value=${day} max=${today} required aria-label="일기 날짜"
-        onChange=${(e) => { if (e.currentTarget.value) { setDay(e.currentTarget.value); touch(); } }} />
-    </div>
+  return html`<form id="dy-form" class="dy-editor" aria-label="일기 쓰기" onSubmit=${(e) => { e.preventDefault(); save(); }}>
+    <input type="date" class="input input-sm dy-ed-date" aria-label="날짜" value=${day} max=${today} required
+      onChange=${(e) => { if (e.currentTarget.value) setDay(e.currentTarget.value); }} />
     ${taken && html`<p class="field-hint dy-warn" role="status">이 날 일기가 이미 있습니다. 저장하면 지금 쓴 글로 바뀝니다.</p>`}
 
     <div class="dy-ed-photos" aria-label=${`사진 ${images.length}/${MAX_IMAGES}장`}
@@ -319,8 +311,8 @@ function DiaryEditor({ date, entry, diaries, today, onDone, onCancel, dirtyRef }
           <${Photo} photo=${p} label=${`사진 ${i + 1}`} />
         </button>
         <span class="dy-thumb-tools">
-          ${i > 0 && html`<button type="button" class="dy-thumb-btn" aria-label=${`사진 ${i + 1} 앞으로`} title="앞으로" onClick=${() => { moveImage(i, -1); touch(); }}><${Icon} name="chev-left" size=${11} /></button>`}
-          <button type="button" class="dy-thumb-btn" aria-label=${`사진 ${i + 1} 빼기`} title="빼기" onClick=${() => { setImages((v) => v.filter((_, j) => j !== i)); touch(); }}><${Icon} name="x" size=${11} /></button>
+          ${i > 0 && html`<button type="button" class="dy-thumb-btn" aria-label=${`사진 ${i + 1} 앞으로`} title="앞으로" onClick=${() => { moveImage(i, -1); }}><${Icon} name="chev-left" size=${11} /></button>`}
+          <button type="button" class="dy-thumb-btn" aria-label=${`사진 ${i + 1} 빼기`} title="빼기" onClick=${() => { setImages((v) => v.filter((_, j) => j !== i)); }}><${Icon} name="x" size=${11} /></button>
         </span>
       </figure>`)}
       ${images.length < MAX_IMAGES && html`<button type="button" class="dy-thumb dy-thumb-add" disabled=${busy} onClick=${pickImage}
@@ -330,10 +322,11 @@ function DiaryEditor({ date, entry, diaries, today, onDone, onCancel, dirtyRef }
     </div>
 
     <div class="dy-picks">
-      <${EmojiPick} label="날씨" list=${WEATHERS} value=${weather} onChange=${(v) => { setWeather(v); touch(); }} />
-      <${EmojiPick} label="기분" list=${MOODS} value=${mood} onChange=${(v) => { setMood(v); touch(); }} />
+      <${EmojiPick} label="날씨" list=${WEATHERS} value=${weather} onChange=${setWeather} />
+      <${EmojiPick} label="기분" list=${MOODS} value=${mood} onChange=${setMood} />
     </div>
 
+    <div class="dy-write">
     <div class="dy-ed-tools" role="toolbar" aria-label="글자 꾸밈">
       ${TOOLS.map((t) => html`<button type="button" key=${t.cmd} class=${cx('tool', t.cls, active[t.cmd] && 'is-on')} aria-label=${t.label} title=${t.label}
         aria-pressed=${String(!!active[t.cmd])} onMouseDown=${(e) => e.preventDefault()} onClick=${() => exec(t.cmd)}><span aria-hidden="true">${t.text}</span></button>`)}
@@ -359,7 +352,7 @@ function DiaryEditor({ date, entry, diaries, today, onDone, onCancel, dirtyRef }
           if (room > 0) document.execCommand('insertText', false, e.data.slice(0, room));
           setNote(`${MAX_CHARS}자까지 쓸 수 있습니다.`);
         }}
-        onInput=${() => { touch(); enforce(); }}
+        onInput=${() => enforce()}
         onCompositionStart=${() => { snapshot(); composing.current = true; }}
         onCompositionEnd=${() => { composing.current = false; enforce(); }}
         onPaste=${(e) => {
@@ -386,17 +379,12 @@ function DiaryEditor({ date, entry, diaries, today, onDone, onCancel, dirtyRef }
         }}></div>
       ${!count && html`<span class="dy-placeholder" aria-hidden="true">오늘 있었던 일을 적어 보세요</span>`}
     </div>
-
-    <div class="dy-ed-foot">
-      <span class=${cx('dy-count num', note && 'is-warn')} role="status" aria-live="polite">
-        ${note || html`${count}/${MAX_CHARS}자`}
-      </span>
-      <button type="button" class="btn btn-sm" onClick=${onCancel}>취소</button>
-      <button type="submit" class="btn btn-primary btn-sm" disabled=${busy}>저장</button>
     </div>
+
+    <p class=${cx('dy-count num', note && 'is-warn')} role="status" aria-live="polite">${note || html`${count}/${MAX_CHARS}자`}</p>
     ${editing && images[editing.i] && html`<${ImageEditor} fill=${photoFill(images[editing.i])} aspect=${editing.aspect} popover=${editing.placement}
       title="일기 사진 편집" plain fits=${PHOTO_FITS} defaultFit="height" onClose=${() => setEditing(null)}
-      onApply=${(f) => { setImages((v) => v.map((p, j) => (j === editing.i ? { src: p.src, fit: f.fit, view: f.view } : p))); touch(); }} />`}
+      onApply=${(f) => { setImages((v) => v.map((p, j) => (j === editing.i ? { src: p.src, fit: f.fit, view: f.view } : p))); }} />`}
   </form>`;
 }
 
@@ -469,8 +457,8 @@ export function Diary() {
   const [date, setDate] = useState(today);
   const [view, setView] = useState('read'); // read | edit | stats
   const [ym, setYm] = useState(() => ({ year: +today.slice(0, 4), month: +today.slice(5, 7) - 1 }));
-  const [confirm, setConfirm] = useState(null); // { type: 'delete' } | { type: 'leave', date }
-  const dirtyRef = useRef(false);
+  const [confirm, setConfirm] = useState(false); // 삭제 확인
+  const [saving, setSaving] = useState(false); // 쓰기 화면이 사진을 넣는 중
   const written = useMemo(() => Object.keys(diaries).sort(), [diaries]);
   const entry = diaries[date] || null;
   const prevDate = [...written].reverse().find((d) => d < date) || null;
@@ -481,19 +469,8 @@ export function Diary() {
     setYm({ year: +d.slice(0, 4), month: +d.slice(5, 7) - 1 });
     setView('read');
   }
-  // 캘린더의 동그라미: 쓰던 일기가 있으면 버릴지 먼저 묻는다
-  useBus('diary:show', (d) => {
-    if (view === 'edit' && dirtyRef.current) setConfirm({ type: 'leave', date: d });
-    else open(d);
-  });
-  const write = () => {
-    dirtyRef.current = false;
-    setView('edit');
-  };
-  const cancel = () => {
-    dirtyRef.current = false;
-    setView('read');
-  };
+  const write = () => setView('edit');
+  const cancel = () => setView('read');
 
   return html`<section class="widget w-diary" aria-labelledby="dy-title"
       onKeyDown=${(e) => {
@@ -509,6 +486,8 @@ export function Diary() {
         <${IconButton} icon="chev-right" label=${nextDate ? `다음 일기 (${fmtKoDate(nextDate)})` : '다음 일기 없음'} disabled=${!nextDate} onClick=${() => open(nextDate)} />
       </div>`}
       <div class="dy-tools">
+        ${view === 'edit' && html`<button type="button" class="btn btn-sm" onClick=${cancel}>취소</button>
+          <button type="submit" form="dy-form" class="btn btn-primary btn-sm" disabled=${saving}>저장</button>`}
         ${view !== 'edit' && html`<button type="button" class=${cx('btn btn-sm', view === 'stats' ? 'btn-primary' : 'btn-ghost')} aria-pressed=${String(view === 'stats')}
           onClick=${() => setView(view === 'stats' ? 'read' : 'stats')} title="달마다 쓴 날 · 날씨 · 기분 통계">
           <${Icon} name="chart" size=${14} /><span class="dy-tool-text"> 통계</span></button>`}
@@ -516,17 +495,14 @@ export function Diary() {
     </header>
 
     <div class="dy-body">
-      ${view === 'read' && html`<${DiaryRead} date=${date} entry=${entry} today=${today} onWrite=${write} onDelete=${() => setConfirm({ type: 'delete' })} />`}
-      ${view === 'edit' && html`<${DiaryEditor} key=${date} date=${date} entry=${entry} diaries=${diaries} today=${today} dirtyRef=${dirtyRef}
-        onDone=${open} onCancel=${cancel} />`}
+      ${view === 'read' && html`<${DiaryRead} date=${date} entry=${entry} today=${today} onWrite=${write} onDelete=${() => setConfirm(true)} />`}
+      ${view === 'edit' && html`<${DiaryEditor} key=${date} date=${date} entry=${entry} diaries=${diaries} today=${today}
+        onDone=${open} onBusy=${setSaving} />`}
       ${view === 'stats' && html`<${DiaryStats} diaries=${diaries} today=${today} weekStart=${settings.weekStart} ym=${ym}
         onMonth=${(n) => setYm((v) => addMonths(v.year, v.month, n))} onPick=${open} />`}
     </div>
 
-    ${confirm && confirm.type === 'delete' && html`<${Confirm} title="일기 삭제" danger confirmLabel="삭제" message=${`${fmtKoDate(date)} 일기를 삭제할까요?`}
-      onConfirm=${() => { deleteDiary(date); setConfirm(null); }} onCancel=${() => setConfirm(null)} />`}
-    ${confirm && confirm.type === 'leave' && html`<${Confirm} title="쓰던 일기" confirmLabel="버리고 보기"
-      message=${`저장하지 않은 일기가 있습니다. 버리고 ${fmtKoDate(confirm.date)} 일기를 볼까요?`}
-      onConfirm=${() => { dirtyRef.current = false; open(confirm.date); setConfirm(null); }} onCancel=${() => setConfirm(null)} />`}
+    ${confirm && html`<${Confirm} title="일기 삭제" danger confirmLabel="삭제" message=${`${fmtKoDate(date)} 일기를 삭제할까요?`}
+      onConfirm=${() => { deleteDiary(date); setConfirm(false); }} onCancel=${() => setConfirm(false)} />`}
   </section>`;
 }

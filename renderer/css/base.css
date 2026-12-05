@@ -55,7 +55,7 @@
 }
 
 /* 팝업·설정·입력 시트·캘린더 날짜판*/
-:root, .popup, .settings, .stk-panel, .quit-confirm, .cal-grid, .wk-list, .editor, .memo-main, .memo-list, .app-toast, .hover-card {
+:root, .popup, .settings, .stk-panel, .quit-confirm, .cal-grid, .wk-list, .editor, .memo-main, .memo-list, .dy-sheet, .dy-editor, .dy-stats, .app-toast, .hover-card {
   --bg: var(--t-bg);
   --surface: var(--t-surface);
   --surface-2: var(--t-surface-2);
@@ -71,6 +71,9 @@
   --sat: var(--t-sat);
   color: var(--text);
 }
+
+/* 흰 종이 위에 글을 쓰는 위젯(캘린더 날짜판 · 메모 · 한톳일기장)은 라이트 모드에서 글자를 항상 검정으로 */
+:root:not([data-theme='dark']) :is(.cal-grid, .wk-list, .editor, .memo-main, .memo-list, .dy-sheet, .dy-editor, .dy-stats) { --text: #000000; }
 
 /* 콘텐츠 배경 위에 바로 놓이는 글자 */
 .content[data-tone='light'], .content .cell[data-tone='light'] {

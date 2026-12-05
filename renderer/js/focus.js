@@ -11,7 +11,7 @@ const shell = window.desk || null; // storage.js 와의 순환 import 를 피하
 /** 앱이 받는 화면 요소(위젯 칸 · 위젯 옆 팝오버 · 설정 창 · 화면 도구 · 알림 · 링크 스티커 · 자유 배치 바로가기 등). 이 밖은 '빈 곳' */
 export const APP_AREA = [
   '.grid > .cell', '.popover', '.settings', '.banner-add', '.corner-tools', '.quit-confirm',
-  '.mode-badge', '.idle-warn', '.whats-new', '.app-toast', '.hover-card', '.sticker.is-link', '.free-link',
+  '.mode-badge', '.idle-warn', '.whats-new-layer', '.app-toast', '.hover-card', '.sticker.is-link', '.free-link',
 ].join(',');
 
 const IDLE_MS = 15000;
