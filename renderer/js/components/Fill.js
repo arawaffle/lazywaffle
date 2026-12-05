@@ -7,6 +7,7 @@ import { meshBackground } from '../util/color.js';
  * - fill.view = { zoom, cx, cy } : 편집기에서 정한 확대 배율과 화면 가운데에 올 이미지 지점(0~1). 보이는 영역 = 크롭
  * - view 가 없을 때: 영역보다 작은 이미지는 늘리지 않고 원래 크기로, 뒤에 같은 이미지를 흐리게 깐다
  * - '전체 보기'(contain) 는 이미지 전체가 보이게 하고 빈 곳은 흐린 배경
+ * - '높이 맞춤'(height) 은 영역 높이에 맞추고, 남는 너비는 가운데를 기준으로 잘라낸다 (일기 사진)
  */
 export function imageLayout(nat, box, fill) {
   if (!nat || !box.width || !box.height) return null;
@@ -20,7 +21,8 @@ export function imageLayout(nat, box, fill) {
     }
     return { size: 'cover', pos: `${fill.posX ?? 50}% ${fill.posY ?? 50}%`, backdrop: false };
   }
-  const base = contain ? Math.min(box.width / nat.w, box.height / nat.h) : Math.max(box.width / nat.w, box.height / nat.h);
+  const base = fill.fit === 'height' ? box.height / nat.h
+    : contain ? Math.min(box.width / nat.w, box.height / nat.h) : Math.max(box.width / nat.w, box.height / nat.h);
   const s = base * (view.zoom || 1);
   const W = nat.w * s;
   const H = nat.h * s;

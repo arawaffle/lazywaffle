@@ -6,9 +6,8 @@ import { croppedAverage, grayOn, hexToRgb, rgbToHex } from '../util/color.js';
 import { shrinkTo, loadImage } from '../util/icon.js';
 import { parse } from '../util/date.js';
 import { Segmented, Range } from './controls.js';
-import { Icon } from './icons.js';
 import { useNaturalSize, imageLayout } from './Fill.js';
-import { ImageEditor } from './ImageEditor.js';
+import { ImageEditor, ImageField, FITS } from './ImageEditor.js';
 
 const IMAGE_MAX = 1600; // 저장 크기 (긴 변)
 const PREVIEW_W = 240; // 미리보기 너비(px) — 실제 칸을 그대로 키워 보여준다
@@ -162,29 +161,22 @@ export function DayImagePanel({ date, value, onChange }) {
     }
   }
 
-  return html`<div class="di-wrap">
-    <div class="di-preview" style=${{ width: cell.w * k + 'px', height: cell.h * k + 'px', '--k': k, '--day-ink': ink, '--day-halo': haloOf(ink) }}>
-      ${img ? html`<${DayImg} img=${img} />` : html`<span class="di-empty muted">이미지 없음</span>`}
-      <span class="di-date num" aria-hidden="true">${parse(date).getDate()}</span>
-      ${img && html`<span class="di-more num" aria-hidden="true">+1</span><span class="di-money num" aria-hidden="true">−12,000</span>`}
-    </div>
-    <div class="btn-row">
-      <button type="button" class="btn btn-sm" onClick=${pick} disabled=${busy}><${Icon} name="image" size=${14} /> ${busy ? '여는 중…' : img ? '다른 이미지' : '이미지 선택'}</button>
-      ${img && html`<button type="button" class="btn btn-sm" onClick=${() => setEditing(true)}><${Icon} name="edit" size=${14} /> 크롭</button>
-        <button type="button" class="btn btn-sm btn-danger-ghost" onClick=${() => onChange(null)}><${Icon} name="trash" size=${14} /> 제거</button>`}
-    </div>
-    ${img && html`<div class="di-controls">
-      <${Segmented} label="맞춤" size="sm" value=${img.fit || 'cover'} onChange=${(fit) => onChange({ ...img, fit })}
-        options=${[{ value: 'cover', label: '영역 채우기' }, { value: 'contain', label: '전체 보기' }]} />
+  // 미리보기는 실제 칸을 그대로 키운 것 (날짜 · '+N' · 용돈 글자까지)
+  const preview = img && html`<div class="di-preview" style=${{ width: cell.w * k + 'px', height: cell.h * k + 'px', '--k': k, '--day-ink': ink, '--day-halo': haloOf(ink) }}>
+    <${DayImg} img=${img} />
+    <span class="di-date num" aria-hidden="true">${parse(date).getDate()}</span>
+    <span class="di-more num" aria-hidden="true">+1</span><span class="di-money num" aria-hidden="true">−12,000</span>
+  </div>`;
+  return html`<${ImageField} has=${!!img} busy=${busy} preview=${preview} onPick=${pick} onEdit=${() => setEditing(true)} onRemove=${() => onChange(null)}>
+    ${img && html`<${Segmented} label="맞춤" size="sm" value=${img.fit || 'cover'} onChange=${(fit) => onChange({ ...img, fit })} options=${FITS} />
       <${Range} label="칸 안 크기" value=${size} min=${30} max=${100} step=${5} suffix="%" onChange=${(v) => onChange({ ...img, size: v })} />
       ${size < 100 && html`<${PosPicker} value=${img.pos} onChange=${(pos) => onChange({ ...img, pos })} />`}
       <${Segmented} label="글자색" size="sm" value=${img.ink ? 'manual' : 'auto'}
         onChange=${(v) => onChange({ ...img, ink: v === 'manual' ? img.tone : null })}
         options=${[{ value: 'auto', label: '자동' }, { value: 'manual', label: '직접' }]} />
       ${img.ink && html`<${Range} label="글자 밝기" value=${lightOf(img.ink)} min=${0} max=${100} suffix="%"
-        onChange=${(v) => onChange({ ...img, ink: grayAt(v) })} />`}
-    </div>`}
-    ${editing && img && html`<${ImageEditor} fill=${fillOf(img)} aspect=${aspect} title="칸 이미지 크롭" plain
+        onChange=${(v) => onChange({ ...img, ink: grayAt(v) })} />`}`}
+    ${editing && img && html`<${ImageEditor} fill=${fillOf(img)} aspect=${aspect} title="칸 이미지 편집" plain
       onApply=${(f) => change({ ...img, view: f.view, fit: f.fit })} onClose=${() => setEditing(false)} />`}
-  </div>`;
+  <//>`;
 }

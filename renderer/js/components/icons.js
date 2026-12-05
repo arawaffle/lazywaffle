@@ -44,6 +44,7 @@ const P = {
   grip: 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01',
   back: 'M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3',
   chart: 'M3 21h18M6 17v-6M11 17V5M16 17v-9M21 17v-4',
+  keyboard: 'M2 6h20v12H2zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10',
   'align-left': 'M3 6h18M3 10h12M3 14h18M3 18h12',
   'align-center': 'M3 6h18M6 10h12M3 14h18M6 18h12',
   'align-right': 'M3 6h18M9 10h12M3 14h18M9 18h12',

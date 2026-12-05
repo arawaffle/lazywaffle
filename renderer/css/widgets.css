@@ -842,7 +842,6 @@ button.tick-item:hover { text-decoration: underline; text-underline-offset: 3px;
 }
 .cal-day.has-img .cal-more:hover { background: color-mix(in srgb, var(--day-halo) 60%, transparent); }
 .cal-day.has-img.is-today::after { content: ''; position: absolute; inset: 0 0 auto; height: 2px; background: var(--accent); pointer-events: none; }
-.di-wrap { display: grid; gap: .7rem; justify-items: center; }
 
 .pop-tabs { display: flex; gap: 2px; margin: -.8rem -.9rem .8rem; padding: 0 .6rem; border-bottom: 1px solid var(--line); }
 .pop-tab {
@@ -857,12 +856,10 @@ button.tick-item:hover { text-decoration: underline; text-underline-offset: 3px;
   --k: 2; position: relative; flex: none; max-width: 100%; overflow: hidden;
   box-shadow: 0 0 0 1px var(--line-2); background: var(--bg);
 }
-.di-empty { position: absolute; inset: 0; display: grid; place-items: center; font-size: .72rem; }
 .di-date, .di-more, .di-money { position: absolute; line-height: 1; color: var(--day-ink); text-shadow: 0 0 3px var(--day-halo), 0 0 1px var(--day-halo); }
 .di-date { top: calc(.25rem * var(--k)); left: calc(.3rem * var(--k)); display: flex; align-items: center; justify-content: center; min-width: calc(1.4rem * var(--k)); height: calc(1.35rem * var(--k)); font-size: calc(.82rem * var(--k)); }
 .di-more { top: calc(.35rem * var(--k)); right: calc(.3rem * var(--k)); height: calc(1.1rem * var(--k)); display: flex; align-items: center; font-size: calc(.62rem * var(--k)); }
 .di-money { bottom: calc(.12rem * var(--k)); right: calc(.3rem * var(--k)); line-height: 1.2; font-size: calc(.6rem * var(--k)); }
-.di-controls { justify-self: stretch; display: grid; gap: .6rem; }
 .di-pos { display: grid; grid-template-columns: repeat(3, 1.3rem); gap: 3px; }
 .di-pos-cell { width: 1.3rem; height: 1rem; padding: 0; border: 1px solid var(--line-2); border-radius: 3px; background: var(--bg); }
 .di-pos-cell:hover { background: var(--surface-2); }
@@ -872,6 +869,22 @@ button.tick-item:hover { text-decoration: underline; text-underline-offset: 3px;
 /* ───────── 전체 일정 관리 ───────── */
 .cal-manage { flex: none; }
 @container (max-width: 560px) { .cal-manage-text { display: none; } .cal-manage { padding: 0 .45rem; } }
+
+/* 카테고리 버튼: 카테고리 색 점이 겹쳐 놓인 칩 + 이름 + 숨긴 개수 */
+.cal-cats { flex: none; gap: .4rem; padding: 0 .55rem 0 .45rem; }
+.cal-cats-dots { display: inline-flex; align-items: center; }
+.cal-cats-dot {
+  width: .72rem; height: .72rem; border-radius: 50%; flex: none;
+  box-shadow: 0 0 0 1.5px var(--bg), inset 0 0 0 1px color-mix(in srgb, var(--text) 18%, transparent);
+}
+.cal-cats-dot + .cal-cats-dot { margin-left: -.22rem; }
+.cal-cats-dot.is-off { opacity: .35; }
+.cal-cats-hidden {
+  font-size: .64rem; font-weight: 700; line-height: 1; padding: .18rem .35rem; border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text-2);
+}
+@container (max-width: 640px) { .cal-cats-text { display: none; } }
+@container (max-width: 470px) { .cal-cats-hidden { display: none; } .cal-cats.has-hidden .cal-cats-dots::after { content: ''; width: .3rem; height: .3rem; margin-left: .15rem; border-radius: 50%; background: var(--text-2); } }
 .em-popup .popup-body { display: flex; flex-direction: column; overflow: hidden; padding-top: .6rem; }
 .em { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: .45rem; }
 .em-filters { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
@@ -939,13 +952,134 @@ button.tick-item:hover { text-decoration: underline; text-underline-offset: 3px;
 .cal-grid.is-picking .ev-acts, .wk-list.is-picking .ev-acts { display: none; }
 .cal-pick {
   position: absolute; left: 50%; bottom: .6rem; z-index: 40; transform: translateX(-50%);
-  display: flex; align-items: center; gap: .45rem; max-width: calc(100% - 1rem);
-  padding: .35rem .4rem .35rem .7rem; border-radius: 99px; background: #333; color: #fff;
+  display: flex; align-items: center; gap: .5rem; width: max-content; min-width: min(30rem, calc(100% - 1rem)); max-width: calc(100% - 1rem);
+  padding: .45rem .5rem .45rem .85rem; border-radius: 5px; background: #333; color: #fff;
   box-shadow: var(--shadow); font-size: .76rem; animation: pop-in .16s var(--ease);
 }
 .cal-pick-dot { width: .55rem; height: .55rem; flex: none; border-radius: 2px; }
-.cal-pick-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-pick-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .05rem; line-height: 1.3; }
+.cal-pick-main, .cal-pick-hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cal-pick-text strong { font-weight: 700; margin-right: .2rem; }
-.cal-pick .btn { flex: none; border-radius: 99px; }
-.cal-pick .btn-ghost { color: #fff; }
-.cal-pick .btn-ghost:hover:not(:disabled) { background: rgba(255, 255, 255, .14); }
+.cal-pick-hint { font-size: .66rem; color: rgba(255, 255, 255, .72); }
+.cal-pick-hint kbd { font-family: inherit; font-size: inherit; font-weight: 700; color: #fff; }
+.cal-pick .btn { flex: none; }
+.cal-pick .btn + .btn { margin-left: -.2rem; }
+
+/* ───────── 한톳일기장 ───────── */
+/* 여백은 메모와 같게: 머리 .55 .6 .45 .9 / 본문 0 .6 .6 */
+.w-diary { --dy-lh: 1.85; background: var(--panel); border-radius: var(--radius); }
+.dy-head { display: flex; align-items: center; gap: .3rem; flex: none; min-width: 0; padding: .55rem .6rem .45rem .9rem; }
+.dy-head .w-title { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dy-nav, .dy-tools { display: flex; align-items: center; gap: .1rem; flex: none; }
+.dy-today { padding: 0 .4rem; }
+@container (max-width: 300px) { .dy-tool-text { display: none; } .dy-head .w-title { font-size: .85rem; } }
+@container (max-width: 260px) { .dy-today { display: none; } }
+.dy-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 .6rem .6rem; }
+
+/* 일기 한 장: 사진 틀(100~200px) · 날짜 줄 · 줄 노트 */
+.dy-sheet { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: .4rem; padding: .5rem; background: var(--bg); border-radius: var(--radius); overflow: auto; }
+.dy-empty { align-items: center; justify-content: center; text-align: center; }
+.dy-empty .empty { padding: .2rem 0 .5rem; }
+.dy-photos { flex: none; display: flex; flex-direction: column; }
+.dy-photo-frame { position: relative; height: clamp(100px, 40cqh, 200px); overflow: hidden; border-radius: var(--radius-sm); background: var(--surface); }
+.dy-photo { position: absolute; inset: 0; overflow: hidden; user-select: none; }
+.dy-photo.slide-next { animation: memo-in-next .22s var(--ease); }
+.dy-photo.slide-prev { animation: memo-in-prev .22s var(--ease); }
+.dy-dots { padding: .3rem 0 0; }
+.dy-day { display: flex; align-items: center; gap: .35rem; flex: none; min-width: 0; font-size: .78rem; }
+.dy-date { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.dy-date-short { display: none; }
+@container (max-width: 260px) {
+  .dy-date-long { display: none; } .dy-date-short { display: inline; }
+  .dy-date { flex: none; } .dy-day { gap: .2rem; } .dy-day-tools .icon-btn { width: 1.3rem; }
+}
+.dy-emo { font-size: 1rem; line-height: 1; }
+.dy-day-tools { display: flex; margin-left: auto; flex: none; }
+.dy-day-tools .icon-btn { width: 1.45rem; height: 1.45rem; color: var(--text-2); }
+
+/* 줄 노트: 글 한 줄마다 밑줄 하나. 배경이 글과 함께 굴러가서(local) 굴려도 줄이 글자를 가로지르지 않는다 */
+.dy-paper {
+  position: relative; flex: 1 1 auto; font-size: .84rem; line-height: var(--dy-lh);
+  min-height: calc(var(--dy-lh) * 1em * 2); overflow: auto;
+  background-image: repeating-linear-gradient(to bottom, transparent 0 calc(var(--dy-lh) * 1em - 1px), var(--line-2) calc(var(--dy-lh) * 1em - 1px) calc(var(--dy-lh) * 1em));
+  background-attachment: local;
+}
+.dy-text { padding: 0 .15rem; word-break: break-word; overflow-wrap: anywhere; user-select: text; }
+.dy-text p, .dy-text div { margin: 0; }
+
+/* 쓰기 */
+.dy-editor { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: .4rem; padding: .5rem; background: var(--bg); border-radius: var(--radius); overflow: auto; }
+.dy-ed-top { display: flex; align-items: center; flex: none; }
+.dy-ed-date { flex: 1 1 7.5rem; width: auto; min-width: 0; max-width: 10rem; }
+.dy-ed-tools { display: flex; gap: 1px; flex: none; margin-bottom: -.25rem; } /* 글자 꾸밈: 작성창 바로 위 */
+.dy-warn { flex: none; margin: -.15rem 0 0; }
+.dy-ed-photos { display: flex; gap: .3rem; flex: none; overflow-x: auto; padding-bottom: 2px; }
+.dy-thumb { position: relative; flex: none; width: 3.4rem; height: 3.4rem; margin: 0; border-radius: var(--radius-sm); overflow: hidden; background: var(--surface); }
+.dy-thumb-face { position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: pointer; }
+.dy-thumb-face::after { content: ''; position: absolute; inset: 0; background: rgba(0, 0, 0, 0); transition: background .12s; }
+.dy-thumb-face:hover::after { background: rgba(0, 0, 0, .18); }
+.dy-thumb-tools { position: absolute; top: 2px; right: 2px; display: flex; gap: 2px; }
+.dy-thumb-btn { display: grid; place-items: center; width: 1.05rem; height: 1.05rem; padding: 0; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .62); color: #fff; opacity: .85; }
+.dy-thumb-btn:hover { opacity: 1; background: #000; }
+.dy-thumb-add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .15rem; padding: 0; white-space: nowrap; border: 1px dashed var(--line-2); color: var(--text-2); font-size: .64rem; }
+.dy-thumb-add:hover:not(:disabled) { color: var(--text); border-color: var(--text-2); }
+.dy-picks { display: grid; gap: .2rem; flex: none; }
+/* 아이콘이 두 줄로 넘쳐도 이름 밑으로 들어가지 않고 아이콘끼리 줄을 맞춘다 */
+.dy-pick { display: flex; align-items: flex-start; }
+.dy-pick-label { width: 2rem; flex: none; font-size: .7rem; font-weight: 700; line-height: 1.45rem; color: var(--text-2); }
+.dy-pick-list { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 1px; }
+.dy-emo-btn { display: grid; place-items: center; width: 1.45rem; height: 1.45rem; padding: 0; border: 0; border-radius: 50%; background: none; font-size: 1rem; line-height: 1; filter: grayscale(.85); opacity: .55; transition: opacity .12s, filter .12s, background .12s, transform .12s; }
+.dy-emo-btn:hover { opacity: 1; filter: none; }
+.dy-emo-btn.is-on { opacity: 1; filter: none; background: var(--surface-3); transform: scale(1.08); }
+.dy-paper-edit { flex: 1 0 auto; min-height: calc(var(--dy-lh) * 1em * 4); overflow: visible; cursor: text; }
+.dy-input { outline: none; min-height: calc(var(--dy-lh) * 1em); }
+.dy-placeholder { position: absolute; top: 0; left: .15rem; color: var(--text-3); pointer-events: none; }
+.dy-ed-foot { display: flex; align-items: center; justify-content: flex-end; gap: .3rem; flex: none; }
+.dy-count { margin-right: auto; font-size: .68rem; color: var(--text-3); }
+.dy-count.is-warn { color: var(--danger); font-weight: 700; }
+
+/* 통계: 달력 · 가장 많은 기분 / 날씨 · 지금까지 쓴 편수 */
+.dy-stats { flex: 1; min-height: 0; overflow: hidden auto; display: flex; flex-direction: column; gap: .55rem; padding: .5rem; background: var(--bg); border-radius: var(--radius); }
+.dy-st-nav { display: flex; align-items: center; justify-content: center; gap: .1rem; flex: none; min-width: 0; }
+.dy-st-nav strong { font-size: .86rem; font-weight: 600; min-width: 0; padding: 0 .2rem; white-space: nowrap; text-align: center; }
+.dy-st-cal { display: grid; gap: 2px; flex: none; }
+.dy-st-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.dy-st-wd span { text-align: center; font-size: .6rem; font-weight: 700; color: var(--text-3); }
+.dy-st-day { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-width: 0; height: 2.1rem; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-2); }
+.dy-st-day:hover:not(.is-other) { background: var(--surface); }
+.dy-st-day.is-other { pointer-events: none; }
+.dy-st-num { font-size: .66rem; line-height: 1.1; }
+.dy-st-day.is-on { background: var(--surface-3); color: var(--text); font-weight: 700; }
+.dy-st-day.is-today { box-shadow: inset 0 0 0 1px var(--accent); }
+.dy-st-mark { display: flex; gap: 1px; font-size: .6rem; line-height: 1; min-height: .6rem; white-space: nowrap; }
+.dy-st-day.is-on .dy-st-mark:empty { width: .32rem; height: .32rem; min-height: 0; border-radius: 50%; background: var(--accent); }
+.dy-st-tops { display: grid; grid-template-columns: minmax(0, 1fr); gap: .3rem; flex: none; margin: 0; }
+.dy-st-top { display: flex; flex-direction: column; gap: .15rem; min-width: 0; padding: .4rem .5rem; border-radius: var(--radius-sm); background: var(--surface); }
+.dy-st-top dt { font-size: .64rem; font-weight: 700; color: var(--text-2); }
+.dy-st-top dd { display: flex; align-items: center; gap: .3rem; min-width: 0; margin: 0; font-size: .74rem; }
+.dy-st-top-emo { font-size: 1.1rem; line-height: 1; flex: none; }
+.dy-st-top-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.dy-st-top-n { margin-left: auto; flex: none; font-size: .68rem; }
+.dy-st-foot { font-size: .68rem; text-align: center; flex: none; }
+
+/* 캘린더: 일기 쓴 날 기분 · 날씨 아이콘 (안 골랐으면 동그라미) — 누르면 일기 위젯에 그날 일기 */
+/* 날짜 버튼과 같은 높이 · 글자 크기의 보이지 않는 글자(base)를 두어 기준선이 같아지게 → 아이콘이 날짜 숫자와 세로 가운데로 맞는다 */
+.cal-diary { display: inline-flex; align-items: center; justify-content: center; gap: 1px; height: 1.35rem; padding: 0 .1rem; margin-left: -.2rem; border: 0; border-radius: var(--radius-sm); background: none; font-size: .82rem; line-height: 1; vertical-align: baseline; cursor: pointer; }
+.cal-diary-base { width: 0; overflow: hidden; }
+.cal-diary-emo { font-size: calc(.6rem + 2px); line-height: 1; transition: transform .12s; }
+.cal-diary:hover .cal-diary-emo { transform: scale(1.25); }
+.cal-diary.is-dot { width: .85rem; padding: 0; }
+.cal-diary.is-dot::before { content: ''; width: .42rem; height: .42rem; border-radius: 50%; border: 1.5px solid var(--accent); background: color-mix(in srgb, var(--accent) 22%, transparent); transition: transform .12s, background .12s; }
+.cal-diary.is-dot:hover::before { transform: scale(1.3); background: var(--accent); }
+.cal-grid.is-compact .cal-diary { height: 1.1rem; font-size: .72rem; }
+.cal-grid.is-compact .cal-diary-emo { font-size: calc(.54rem + 2px); }
+.cal-day:has(.cal-diary) .cal-holiday { left: calc(2.55rem - 3px); }
+.cal-day:has(.cal-diary.is-two) .cal-holiday { left: calc(3.45rem - 3px); }
+.cal-grid.is-compact .cal-day:has(.cal-diary) .cal-holiday { left: calc(2.2rem - 3px); }
+.cal-grid.is-compact .cal-day:has(.cal-diary.is-two) .cal-holiday { left: calc(2.95rem - 3px); }
+.cal-day.has-img .cal-diary.is-dot::before { border-color: var(--day-ink); box-shadow: 0 0 0 1px var(--day-halo); }
+.wk-day { position: relative; }
+.wk-list.has-diary .wk-date { width: 5.7rem; justify-content: flex-start; padding-left: .55rem; }
+.wk-diary { position: absolute; left: 2.95rem; top: calc(50% - .5rem); height: 1rem; margin: 0; }
+.wk-diary .cal-diary-emo { font-size: calc(.64rem + 2px); }
+.wk-list.is-picking .wk-diary { pointer-events: none; }

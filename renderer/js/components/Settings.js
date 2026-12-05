@@ -10,7 +10,7 @@ import { Segmented, Toggle, Field, Range, ColorPicker, ColorSwatch } from './con
 import { Icon, IconButton } from './icons.js';
 import { Confirm } from './Popup.js';
 import { LayoutEditor, findSlot, validPlacement } from './LayoutEditor.js';
-import { ImageEditor } from './ImageEditor.js';
+import { ImageEditor, ImageField, ImagePreview, areaAspect } from './ImageEditor.js';
 import { setLinksMode } from './Links.js';
 import { imageSize } from '../util/icon.js';
 
@@ -58,18 +58,12 @@ function FillEditor({ title, path, fill, onPicked, autoEdit }) {
     <legend class="set-title">${title}</legend>
     <${Segmented} label="채우기" hideLabel value=${fill.type} onChange=${(type) => set({ type })}
       options=${[{ value: 'image', label: '이미지' }, { value: 'color', label: '단색' }, { value: 'mesh', label: '메시 그라데이션' }]} />
-    ${fill.type === 'image' && html`<div class="img-pick">
-      <div class="img-thumb" style=${fill.image ? { backgroundImage: `url("${fill.image}")` } : null}>${!fill.image && html`<span class="muted">이미지 없음</span>`}</div>
-      <div class="img-pick-actions">
-        <div class="btn-row">
-          <button type="button" class="btn btn-sm" onClick=${pick} disabled=${busy}><${Icon} name="image" size=${14} /> ${busy ? '여는 중…' : '이미지 선택'}</button>
-          ${fill.image && html`<button type="button" class="btn btn-sm btn-danger-ghost" onClick=${() => set({ image: null, type: 'color' })}>제거</button>`}
-        </div>
-        ${fill.image && html`<button type="button" class="btn btn-sm btn-primary" onClick=${() => setEditing(true)}><${Icon} name="edit" size=${14} /> 크롭 · 위치 편집</button>`}
-      </div>
-    </div>
-    ${path === 'background' && fill.image && html`<${Range} label="이미지 흐림" value=${fill.blur || 0} min=${0} max=${40} suffix="px"
-      onChange=${(v) => set({ blur: v })} />`}
+    ${fill.type === 'image' && html`<${ImageField} has=${!!fill.image} busy=${busy} onPick=${pick} onEdit=${() => setEditing(true)}
+        onRemove=${() => set({ image: null, type: 'color' })}
+        preview=${fill.image && html`<${ImagePreview} fill=${fill} aspect=${areaAspect(path)} />`}>
+        ${path === 'background' && html`<${Range} label="이미지 흐림" value=${fill.blur || 0} min=${0} max=${40} suffix="px"
+          onChange=${(v) => set({ blur: v })} />`}
+      <//>
     ${editing && fill.image && html`<${ImageEditor} path=${path} fill=${fill} onClose=${() => setEditing(false)} />`}`}
     ${fill.type === 'color' && html`<${ColorPicker} label=${title + ' 색상'} hideLabel colors=${MONO} value=${fill.color} onChange=${(c) => set({ color: c })} />`}
   </fieldset>`;
@@ -323,9 +317,15 @@ function updateText(u) {
 }
 function UpdateGroup({ u }) {
   const busy = u.status === 'checking' || u.status === 'downloading';
+  // 받는 중 · 받아 둔 새 버전의 바뀐 점 (GitHub 릴리스 설명, 글자만)
+  const pending = (u.status === 'downloading' || u.status === 'ready') && u.notes;
   return html`<fieldset class="set-group">
     <legend class="set-title">업데이트</legend>
     <p class="field-hint" role="status">${updateText(u)}</p>
+    ${pending && html`<details class="upd-notes" open=${u.status === 'ready'}>
+      <summary>v${u.version}에서 바뀐 점</summary>
+      <p class="upd-notes-text">${u.notes}</p>
+    </details>`}
     <div class="btn-row">
       ${u.status === 'ready'
         ? html`<button type="button" class="btn btn-sm" onClick=${() => shell.installUpdate()}><${Icon} name="refresh" size=${14} /> 다시 시작해 업데이트</button>`
@@ -421,7 +421,10 @@ function GeneralTab({ s, info }) {
       ${msg && html`<p class="field-hint" role="status">${msg}</p>`}
     </fieldset>
     ${isElectron && info && info.update && info.update.enabled && html`<${UpdateGroup} u=${info.update} />`}
-    ${info && html`<p class="muted ver num">LazyWaffle v${info.version}</p>`}
+    <p class="muted ver">
+      ${info && html`<span class="num">LazyWaffle v${info.version}</span>`}
+      <button type="button" class="btn btn-ghost btn-sm" onClick=${() => bus.emit('whatsnew:open')}><${Icon} name="check-list" size=${14} /> 업데이트 내역</button>
+    </p>
     ${confirm === 'import' && html`<${Confirm} title="백업 불러오기" confirmLabel="불러오기" message="현재 데이터가 백업 파일 내용으로 바뀝니다. 계속할까요?"
       onConfirm=${() => { setConfirm(null); doImport(); }} onCancel=${() => setConfirm(null)} />`}
     ${confirm === 'quit' && html`<${Confirm} title="앱 종료" confirmLabel="종료" message="LazyWaffle을 종료할까요?"
@@ -429,6 +432,46 @@ function GeneralTab({ s, info }) {
     ${confirm === 'reset' && html`<${Confirm} title="초기화" danger confirmLabel="초기화" message="모든 데이터가 삭제됩니다. 계속할까요?"
       onConfirm=${() => { resetState(); setConfirm(null); setMsg('초기화했습니다.'); }} onCancel=${() => setConfirm(null)} />`}
   </div>`;
+}
+
+/* 주요 단축키 일람 (설정 창 머리의 키보드 버튼). 실제 동작하는 것만 적는다 — 새 단축키를 만들면 여기도 추가 */
+const SHORTCUTS = [
+  ['화면', [
+    [['Ctrl', 'Alt', 'D'], '편집 모드 ↔ 바탕화면 전환'],
+    [['Esc'], '팝업 · 설정 닫기, 바탕화면으로 돌아가기'],
+    [['Alt', '끌기'], '위젯 위에서도 바탕화면 아이콘 끌어서 선택'],
+  ]],
+  ['캘린더', [
+    [['Ctrl', '끌기'], '일정을 다른 날짜로 복사'],
+    [['우클릭'], '복사 · 이동 끝내기 (Esc 도 됨)'],
+    [['방향키'], '날짜 사이 이동'],
+  ]],
+  ['목록 · 메모', [
+    [['Alt', '↑ ↓'], '체크리스트 · D-DAY · 카테고리 순서 바꾸기'],
+    [['Ctrl', 'S'], '메모 저장'],
+  ]],
+  ['배치 · 스티커', [
+    [['방향키'], '선택한 위젯 · 스티커 · 바로가기 옮기기'],
+    [['Shift', '방향키'], '5칸씩 옮기기'],
+    [['Shift', '회전'], '스티커를 15°씩 돌리기'],
+  ]],
+];
+function ShortcutList({ onClose }) {
+  return html`<section class="settings-keys" aria-labelledby="keys-title">
+    <header class="settings-keys-head">
+      <h3 id="keys-title" class="set-title">주요 단축키</h3>
+      <${IconButton} icon="x" label="단축키 닫기" onClick=${onClose} />
+    </header>
+    ${SHORTCUTS.map(([group, rows]) => html`<div class="keys-group" key=${group}>
+      <h4 class="keys-group-title">${group}</h4>
+      <dl class="keys-list">
+        ${rows.map(([keys, what]) => html`<div class="keys-row" key=${what}>
+          <dt>${keys.map((k, i) => html`${i > 0 && html`<span class="keys-plus" aria-hidden="true">+</span>`}<kbd>${k}</kbd>`)}</dt>
+          <dd>${what}</dd>
+        </div>`)}
+      </dl>
+    </div>`)}
+  </section>`;
 }
 
 /* 설정 창 위치: 머리를 끌어 옮기고, 더블클릭하면 제자리. 이 컴퓨터에만 기억 */
@@ -469,6 +512,7 @@ export function Settings({ info, initialTab, onClose }) {
   const ref = useRef(null);
   const [pos, setPos] = useState(loadPos);
   const [folded, setFolded] = useState(false); // 접으면 머리만 남아 뒤의 화면(바뀐 레이아웃)이 보인다
+  const [keysOpen, setKeysOpen] = useState(false); // 주요 단축키 일람
   useBus('settings:open', (t) => {
     setFolded(false);
     if (t) setTab(typeof t === 'object' ? t.tab : t);
@@ -540,10 +584,12 @@ export function Settings({ info, initialTab, onClose }) {
     <header class="settings-head" onPointerDown=${startMove} onDblClick=${resetPos} title="끌어서 옮기기 · 더블클릭하면 제자리">
       <h2 id="settings-title" class="w-title">화면 설정</h2>
       <div class="settings-head-tools">
-        <${IconButton} icon=${folded ? 'chev-down' : 'eye'} label=${folded ? '설정 펼치기' : '설정 접고 화면 보기'} pressed=${folded} onClick=${() => setFolded(!folded)} />
+        <${IconButton} icon="keyboard" label="주요 단축키 보기" pressed=${keysOpen} onClick=${() => { setKeysOpen(!keysOpen); setFolded(false); }} />
+        <${IconButton} icon=${folded ? 'chev-down' : 'eye'} label=${folded ? '설정 펼치기' : '설정 접고 화면 보기'} pressed=${folded} onClick=${() => { setFolded(!folded); setKeysOpen(false); }} />
         <${IconButton} icon="x" label="설정 닫기" onClick=${onClose} />
       </div>
     </header>
+    ${keysOpen && !folded && html`<${ShortcutList} onClose=${() => setKeysOpen(false)} />`}
     <div class="settings-tabs" role="tablist" aria-label="설정 분류" onKeyDown=${tabKey} hidden=${folded}>
       ${TABS.map((t) => html`<button type="button" role="tab" id=${'st-tab-' + t.id} aria-selected=${String(tab === t.id)} aria-controls="settings-panel"
         tabindex=${tab === t.id ? 0 : -1} class=${cx('settings-tab', tab === t.id && 'is-on')} onClick=${() => setTab(t.id)}>

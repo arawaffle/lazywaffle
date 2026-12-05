@@ -10,3 +10,6 @@ DeskCalendar-data/
 
 # Claude Code 미리보기 설정 (앱 실행에 필요 없음)
 .claude/
+
+# 예전 빌드 결과를 따로 옮겨 둔 폴더
+release-*/

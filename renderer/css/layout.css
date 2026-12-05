@@ -84,7 +84,7 @@
 .w-title { font-family: var(--font-title); font-weight: 600; font-size: .95rem; letter-spacing: .02em; line-height: 1.2; }
 .w-title, .popup-title { position: relative; top: -.05em; }
 
-.has-media-bg .cl-tab, .has-media-bg .cl-panel, .has-media-bg .w-memo, .has-media-bg .w-ledger {
+.has-media-bg .cl-tab, .has-media-bg .cl-panel, .has-media-bg .w-memo, .has-media-bg .w-ledger, .has-media-bg .w-diary {
   background: color-mix(in srgb, var(--glass-tint) var(--glass), transparent);
   -webkit-backdrop-filter: blur(18px) saturate(1.35);
   backdrop-filter: blur(18px) saturate(1.35);
@@ -131,6 +131,43 @@
   background: transparent; color: inherit; font-size: .72rem; padding: .15rem .45rem;
 }
 .mode-badge kbd { font-family: var(--font-num); font-size: .65rem; opacity: .8; margin-left: .2rem; }
+
+/* 편집 모드 종료 예고 (배지 바로 아래) */
+.idle-warn {
+  position: fixed; z-index: 81; top: 2.75rem; left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: .6rem; white-space: nowrap; max-width: calc(100vw - 2rem);
+  padding: .4rem .45rem .4rem .5rem; border-radius: var(--radius); font-size: .78rem;
+  background: var(--bg); color: var(--text); border: 1px solid var(--line-2);
+  box-shadow: var(--shadow); animation: pop-in .2s var(--ease);
+}
+.idle-warn-count {
+  display: grid; place-items: center; width: 1.7rem; height: 1.7rem; border-radius: 50%; flex: none;
+  font-size: .8rem; font-weight: 700; color: var(--accent);
+  /* 남은 시간만큼 테두리가 줄어든다 */
+  background:
+    radial-gradient(closest-side, var(--bg) 78%, transparent 80%),
+    conic-gradient(var(--accent) calc(var(--p, 1) * 360deg), var(--line-2) 0);
+  transition: background .25s linear;
+}
+.idle-warn-text strong { font-weight: 700; }
+
+/* 업데이트 내역 */
+.whats-new {
+  position: fixed; z-index: 85; top: 3.2rem; left: 50%; transform: translateX(-50%);
+  width: min(27rem, calc(100vw - 2rem)); max-height: min(34rem, calc(100vh - 6rem));
+  display: flex; flex-direction: column;
+  background: var(--bg); color: var(--text); border: 1px solid var(--line-2); border-radius: var(--radius);
+  box-shadow: var(--shadow); animation: pop-in .2s var(--ease);
+}
+.whats-new-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .7rem .6rem .5rem 1rem; }
+.whats-new-head .w-title { font-size: 1.05rem; }
+.whats-new-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 1rem .8rem; }
+.wn-ver + .wn-ver { margin-top: .9rem; padding-top: .8rem; border-top: 1px solid var(--line); }
+.wn-ver-title { display: flex; align-items: baseline; gap: .45rem; font-size: .88rem; font-weight: 700; margin-bottom: .35rem; }
+.wn-date { font-size: .74rem; font-weight: 400; color: var(--text-2); }
+.wn-now { font-size: .68rem; font-weight: 700; padding: .05rem .4rem; border-radius: 999px; background: var(--accent); color: var(--on-accent); }
+.wn-list { margin: 0; padding-left: 1.1rem; list-style: disc; display: grid; gap: .3rem; font-size: .8rem; line-height: 1.5; }
+.whats-new-foot { display: flex; justify-content: flex-end; gap: .4rem; padding: .55rem .8rem .7rem; border-top: 1px solid var(--line); }
 
 /* ───────── 스티커 ───────── */
 .sticker-layer { position: fixed; inset: 0; z-index: 30; pointer-events: none; }

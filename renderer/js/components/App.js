@@ -3,7 +3,8 @@ import { useStoreState, StoreContext, layoutKey } from '../store.js';
 import { shell, pickAndStoreImage } from '../storage.js';
 import { setImageFill, measureImageFill } from '../actions.js';
 import { textOn, averageHex, panelOn, mutedOn, meshSampler, rgbToHex } from '../util/color.js';
-import { onModeChange, getMode, releaseAll, hold, release } from '../focus.js';
+import { onModeChange, getMode, releaseAll, hold, release, onIdleWarn, keepEditing } from '../focus.js';
+import { WhatsNew } from './WhatsNew.js';
 import { Fill } from './Fill.js';
 import { Icon } from './icons.js';
 import { Calendar } from './Calendar.js';
@@ -15,6 +16,7 @@ import { Ticker, GoalWeek, GoalMonth } from './Ticker.js';
 import { Links, FreeLinks } from './Links.js';
 import { Timetable } from './Timetable.js';
 import { Ledger } from './Ledger.js';
+import { Diary } from './Diary.js';
 import { Tooltip } from './Tooltip.js';
 import { HoverCard } from './HoverCard.js';
 import { Toast } from './Toast.js';
@@ -83,7 +85,7 @@ function useMeshTones(s, contentRef) {
   return on ? tones : {};
 }
 
-const COMPONENTS = { calendar: Calendar, checklist: Checklist, memo: Memo, pomodoro: Pomodoro, dday: DDay, ticker: Ticker, goalWeek: GoalWeek, goalMonth: GoalMonth, links: Links, timetable: Timetable, ledger: Ledger };
+const COMPONENTS = { calendar: Calendar, checklist: Checklist, memo: Memo, pomodoro: Pomodoro, dday: DDay, ticker: Ticker, goalWeek: GoalWeek, goalMonth: GoalMonth, links: Links, timetable: Timetable, ledger: Ledger, diary: Diary };
 
 function useShellInfo() {
   const [info, setInfo] = useState(null);
@@ -93,6 +95,18 @@ function useShellInfo() {
     return shell.onInfo(setInfo);
   }, []);
   return info;
+}
+
+/** 조작이 없어 편집 모드가 곧 끝날 때의 예고 (5초 전부터). 마우스를 움직이거나 '계속 편집'을 누르면 사라진다 */
+function IdleWarn() {
+  const [left, setLeft] = useState(0);
+  useEffect(() => onIdleWarn(setLeft), []);
+  if (!left) return null;
+  return html`<div class="idle-warn" role="status" aria-live="polite">
+    <span class="idle-warn-count num" style=${{ '--p': left / 5 }} aria-hidden="true">${left}</span>
+    <span class="idle-warn-text"><strong>${left}초 뒤</strong> 바탕화면으로 돌아갑니다</span>
+    <button type="button" class="btn btn-sm" onClick=${keepEditing}>계속 편집</button>
+  </div>`;
 }
 
 export function App() {
@@ -243,6 +257,8 @@ export function App() {
         <span>편집 모드</span>
         <button type="button" onClick=${toDesktop}>바탕화면으로 <kbd>Esc</kbd></button>
       </div>`}
+      ${mode === 'edit' && html`<${IdleWarn} />`}
+      <${WhatsNew} version=${info && info.version} seen=${s.seenVersion} />
     </div>
   <//>`;
 }

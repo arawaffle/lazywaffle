@@ -1,6 +1,7 @@
-import { html, useState, useMemo, useRef, useEffect, cx, useSize, useNow, useBus, capture } from '../lib.js';
+import { html, useState, useMemo, useRef, useEffect, cx, useSize, useNow, useBus, bus, capture } from '../lib.js';
 import { useApp, layoutKey } from '../store.js';
 import { setSetting, moveOccurrence, copyOccurrence } from '../actions.js';
+import { shell } from '../storage.js';
 import { monthMatrix, addMonths, addDays, ymd, parse, diffDays, weekStartOf, MONTH_EN, WEEK_KO, WEEK_KO_LONG, fmtKoDate, fmtMD, pad } from '../util/date.js';
 import { occurrences, ddayOf } from '../util/recur.js';
 import { ddayChipOn, eventColorOf, eventPaint } from '../util/color.js';
@@ -11,6 +12,7 @@ import { EventForm, EventDetail, EventDelete, DayList, CategoryManager } from '.
 import { EventManager } from './EventManager.js';
 import { showHoverCard, hideHoverCard } from './HoverCard.js';
 import { DayImg, haloOf } from './DayImage.js';
+import { MOODS, WEATHERS, find } from './Diary.js';
 
 /** 일정 막대·칩의 D-day 표시: 일정 색에 맞춘 같은 색상 계열 칩 (글자는 흰~검정 사이 회색) */
 function DdayChip({ dd, bg }) {
@@ -29,6 +31,19 @@ function MoneyTag({ day, className }) {
   const net = day.in - day.out;
   const title = [day.out && `지출 ${day.out.toLocaleString('ko-KR')}원`, day.in && `수입 ${day.in.toLocaleString('ko-KR')}원`].filter(Boolean).join(' · ');
   return html`<span class=${cx(className, 'num', net > 0 && 'is-plus')} title=${title}><span class="sr-only">용돈기입장 </span>${fmtMoney(net)}</span>`;
+}
+
+const ZWSP = String.fromCharCode(0x200b); // 보이지 않는 글자 (기준선 맞춤용)
+
+/** 일기 쓴 날 표시: 그날의 기분 · 날씨 아이콘 (둘 다 안 골랐으면 동그라미). 누르면 일기 위젯에 그날 일기 (Diary.js) */
+function DiaryMark({ date, entry, className }) {
+  const icons = [find(MOODS, entry.mood), find(WEATHERS, entry.weather)].filter(Boolean);
+  const desc = icons.length ? ` (${icons.map((x) => x.label).join(', ')})` : '';
+  return html`<button type="button" class=${cx('cal-diary', className, !icons.length && 'is-dot', icons.length === 2 && 'is-two')}
+      title=${'일기 보기' + desc} aria-label=${`${fmtKoDate(date)} 일기 보기${desc}`} onClick=${() => bus.emit('diary:show', date)}>
+    <span class="cal-diary-base num" aria-hidden="true">${ZWSP}</span>
+    ${icons.map((x) => html`<span key=${x.v} class="cal-diary-emo" aria-hidden="true">${x.e}</span>`)}
+  </button>`;
 }
 
 const occsOn = (occs, date) => occs.filter((o) => o.start <= date && o.end >= date);
@@ -188,7 +203,7 @@ function metrics(rowH, rem, footH = 0) {
 }
 
 /** 월간: 날짜 격자 + 일정 막대 */
-function MonthGrid({ ym, weeks, occs, today, colorOf, onOpen, onCreate, popupOpen, showDate, settings, onMoveEvent, money, dayImages, picking }) {
+function MonthGrid({ ym, weeks, occs, today, colorOf, onOpen, onCreate, popupOpen, showDate, settings, onMoveEvent, money, dayImages, diaries, picking }) {
   const bodyRef = useRef(null);
   const gridRef = useRef(null);
   const { height } = useSize(bodyRef);
@@ -214,7 +229,7 @@ function MonthGrid({ ym, weeks, occs, today, colorOf, onOpen, onCreate, popupOpe
       e.preventDefault();
       return picking(date);
     }
-    if (e.target.closest('.cal-bar, .cal-more') || popupOpen) return;
+    if (e.target.closest('.cal-bar, .cal-more, .cal-diary') || popupOpen) return;
     const onNumber = !!e.target.closest('.cal-date');
     dragRef.current = { a: date, b: date };
     setDrag(dragRef.current);
@@ -297,6 +312,7 @@ function MonthGrid({ ym, weeks, occs, today, colorOf, onOpen, onCreate, popupOpe
                 tabindex=${date === activeDate ? 0 : -1} onFocus=${() => setFocusDate(date)}
                 onKeyDown=${(e) => dayKeyNav(e, date)}
                 onClick=${(e) => { if (e.detail === 0) (picking ? picking(date) : onCreate({ start: date })); }}>${d.getDate()}</button>
+              ${diaries && diaries[date] && html`<${DiaryMark} date=${date} entry=${diaries[date]} />`}
               ${holiday && html`<span class="cal-holiday" aria-hidden="true" title=${holiday}>${holiday}</span>`}
               ${more[col] > 0 && html`<button type="button" class="cal-more num"
                 onPointerEnter=${(e) => peekEnter(e, date)} onPointerLeave=${peekLeave}
@@ -333,10 +349,10 @@ function MonthGrid({ ym, weeks, occs, today, colorOf, onOpen, onCreate, popupOpe
 }
 
 /** 주간 리스트: 7일을 세로 목록으로, 하루의 일정을 한 줄씩 (칩을 다른 요일로 끌어 옮길 수 있음) */
-function WeekList({ days, occs, today, colorOf, onOpen, onCreate, settings, onMoveEvent, money, picking }) {
+function WeekList({ days, occs, today, colorOf, onOpen, onCreate, settings, onMoveEvent, money, diaries, picking }) {
   const evDrag = useEventDrag(onMoveEvent);
   const showHolidays = settings.showHolidays !== false;
-  return html`<ol class=${cx('wk-list', evDrag.moving && 'is-moving', evDrag.moving && evDrag.moving.copy && 'is-copying', picking && 'is-picking')} aria-labelledby="cal-title">
+  return html`<ol class=${cx('wk-list', evDrag.moving && 'is-moving', evDrag.moving && evDrag.moving.copy && 'is-copying', picking && 'is-picking', diaries && 'has-diary')} aria-labelledby="cal-title">
     ${days.map((date) => {
       const d = parse(date);
       const wd = d.getDay();
@@ -348,6 +364,7 @@ function WeekList({ days, occs, today, colorOf, onOpen, onCreate, settings, onMo
           <span class="wk-dow">${WEEK_KO[wd]}</span>
           <span class="wk-num num">${d.getDate()}</span>
         </button>
+        ${diaries && diaries[date] && html`<${DiaryMark} date=${date} entry=${diaries[date]} className="wk-diary" />`}
         <ul class="wk-events">
           ${holiday && html`<li class="wk-holiday">${holiday}</li>`}
           ${list.length ? list.map((o) => {
@@ -377,8 +394,27 @@ function WeekList({ days, occs, today, colorOf, onOpen, onCreate, settings, onMo
   </ol>`;
 }
 
+/**
+ * 카테고리 관리 버튼: 카테고리 색 점(최대 4개) + '카테고리' + 숨긴 개수.
+ * 아이콘만으로는 무엇을 하는 버튼인지 알기 어려워, 어떤 색이 어떤 분류인지 · 일부가 가려져 있는지 바로 보이게 한다
+ */
+function CategoryButton({ categories, hidden, onClick }) {
+  const off = new Set(hidden || []);
+  const hiddenCount = categories.filter((c) => off.has(c.id)).length;
+  const shown = categories.slice(0, 4);
+  return html`<button type="button" class=${cx('btn btn-sm cal-cats', hiddenCount && 'has-hidden')} onClick=${onClick} aria-haspopup="dialog"
+      title=${categories.length ? `카테고리: ${categories.map((c) => c.name + (off.has(c.id) ? '(숨김)' : '')).join(', ')}` : '카테고리 만들기'}
+      aria-label=${`카테고리 관리${hiddenCount ? `, ${hiddenCount}개 숨김` : ''}`}>
+    ${shown.length
+      ? html`<span class="cal-cats-dots" aria-hidden="true">${shown.map((c) => html`<span class=${cx('cal-cats-dot', off.has(c.id) && 'is-off')} key=${c.id} style=${{ background: c.color }}></span>`)}</span>`
+      : html`<${Icon} name="tag" size=${14} />`}
+    <span class="cal-cats-text">카테고리</span>
+    ${hiddenCount > 0 && html`<span class="cal-cats-hidden num" aria-hidden="true">${hiddenCount}개 숨김</span>`}
+  </button>`;
+}
+
 export function Calendar() {
-  const { events, categories, settings, ledger, dayImages } = useApp();
+  const { events, categories, settings, ledger, dayImages, diaries } = useApp();
   const now = useNow(60000);
   const today = ymd(now);
   const view = settings.calendarView || 'month';
@@ -400,6 +436,8 @@ export function Calendar() {
   // 용돈기입장 위젯을 화면에 놓았을 때만 하루 합계 표시 (설정에서 끌 수 있음)
   const placed = (id) => (settings[layoutKey(settings)].find((l) => l.id === id) || {}).visible;
   const ledgerOn = placed('ledger');
+  // 일기 쓴 날 동그라미: 한톳일기장 위젯을 화면에 놓았을 때만
+  const diaryDays = placed('diary') ? diaries : null;
   const money = useMemo(() => {
     if (!ledgerOn || settings.ledgerOnCalendar === false || !ledger || !ledger.length) return null;
     const m = new Map();
@@ -442,24 +480,45 @@ export function Calendar() {
     setCopying({ mode: p.type, eventId: p.eventId, date: p.date });
   };
   const copyEv = copying && events.find((e) => e.id === copying.eventId);
+  // 복사는 끝낼 때까지 여러 날짜에 이어서 붙인다 (이동은 한 번)
   const picking = copyEv && ((date) => {
     const start = copying.date || copyEv.start;
     const delta = diffDays(start, date);
-    if (copying.mode === 'copy') copyOccurrence({ ev: copyEv, start }, delta);
-    else if (delta) moveOccurrence({ ev: copyEv, start }, delta);
+    if (copying.mode === 'copy') {
+      copyOccurrence({ ev: copyEv, start }, delta);
+      setCopying((c) => c && { ...c, count: (c.count || 0) + 1 });
+      return;
+    }
+    if (delta) moveOccurrence({ ev: copyEv, start }, delta);
     setCopying(null);
   });
-  // Esc 로 복사 취소 (다른 Esc 처리보다 먼저)
+  // 고르는 중에 그 일정이 지워졌으면(되돌리기 · 다른 창) 고르기를 끝낸다 — 남겨 두면 Esc · 우클릭을 계속 가로챈다
   useEffect(() => {
-    if (!copying) return undefined;
+    if (copying && !copyEv) setCopying(null);
+  }, [copying, copyEv]);
+  // Esc · 우클릭으로 복사 · 이동 끝내기 (다른 Esc 처리보다 먼저)
+  const choosing = !!copyEv;
+  useEffect(() => {
+    if (!choosing) return undefined;
     const onKey = (e) => {
       if (e.key !== 'Escape') return;
       e.stopPropagation();
       setCopying(null);
     };
+    const onMenu = (e) => {
+      e.preventDefault();
+      setCopying(null);
+    };
     window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [copying]);
+    window.addEventListener('contextmenu', onMenu, true);
+    // 바탕화면 모드에서는 우클릭이 탐색기로 가므로, 고르는 동안만 앱이 받게 한다 (main.js onHookRight)
+    if (shell && shell.setRightCapture) shell.setRightCapture(true);
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('contextmenu', onMenu, true);
+      if (shell && shell.setRightCapture) shell.setRightCapture(false);
+    };
+  }, [choosing]);
   const onCreate = (preset) => setPopup({ type: 'create', preset });
   const onMoveEvent = (occ, delta, copy) => (copy ? copyOccurrence(occ, delta) : moveOccurrence(occ, delta));
   const type = popup && popup.type;
@@ -484,7 +543,7 @@ export function Calendar() {
         <${IconButton} icon="chev-left" label=${`이전 ${unit}`} onClick=${() => go(-1)} />
         <button type="button" class="btn btn-ghost btn-sm" onClick=${() => showDate(today)}>오늘</button>
         <${IconButton} icon="chev-right" label=${`다음 ${unit}`} onClick=${() => go(1)} />
-        <${IconButton} icon="tag" label="카테고리 관리" onClick=${() => setPopup({ type: 'categories' })} />
+        <${CategoryButton} categories=${categories} hidden=${settings.hiddenCategories} onClick=${() => setPopup({ type: 'categories' })} />
         <button type="button" class="btn btn-primary btn-sm" onClick=${() => onCreate({ start: today })}>
           <${Icon} name="plus" size=${14} /> 일정
         </button>
@@ -496,16 +555,21 @@ export function Calendar() {
 
     ${view === 'week'
       ? html`<${WeekList} days=${weekDays} occs=${occs} today=${today} colorOf=${colorOf} onOpen=${onOpen} onCreate=${onCreate} settings=${settings} onMoveEvent=${onMoveEvent} money=${money}
-          picking=${picking} />`
+          diaries=${diaryDays} picking=${picking} />`
       : html`<${MonthGrid} ym=${ym} weeks=${weeks} occs=${occs} today=${today} colorOf=${colorOf} onOpen=${onOpen} onCreate=${onCreate}
           popupOpen=${!!popup} showDate=${showDate} settings=${settings} onMoveEvent=${onMoveEvent} money=${money} dayImages=${dayImages}
-          picking=${picking} />`}
+          diaries=${diaryDays} picking=${picking} />`}
 
     ${copyEv && html`<div class="cal-pick" role="status">
       <span class="cal-pick-dot" style=${{ background: colorOf(copyEv) }} aria-hidden="true"></span>
-      <span class="cal-pick-text"><strong>${copyEv.title}</strong> ${copying.mode === 'move' ? '옮길' : '복사할'} 날짜를 누르세요</span>
-      ${copying.mode === 'copy' && html`<button type="button" class="btn btn-ghost btn-sm" onClick=${() => { setPopup({ type: 'copy', eventId: copying.eventId, date: copying.date }); setCopying(null); }}>내용 고쳐 복사</button>`}
-      <button type="button" class="btn btn-sm" onClick=${() => setCopying(null)}>취소</button>
+      <span class="cal-pick-text">
+        <span class="cal-pick-main"><strong>${copyEv.title}</strong> ${copying.mode === 'move' ? '옮길 날짜를 누르세요' : copying.count ? `${copying.count}번 복사했습니다 · 계속 누르면 더 복사` : '복사할 날짜를 누르세요'}</span>
+        <span class="cal-pick-hint">끝내려면 <kbd>우클릭</kbd> 또는 <kbd>Esc</kbd></span>
+      </span>
+      ${copying.mode === 'copy' && !copying.count && html`<button type="button" class="btn btn-sm" onClick=${() => { setPopup({ type: 'copy', eventId: copying.eventId, date: copying.date }); setCopying(null); }}>
+        <${Icon} name="edit" size=${13} /> 수정 후 복사</button>`}
+      <button type="button" class="btn btn-sm" onClick=${() => setCopying(null)}
+        title=${copying.count ? '복사 끝내기 (이미 복사한 일정은 남습니다)' : undefined}>취소</button>
     </div>`}
 
     ${managing && html`<${EventManager} onOpen=${setPopup} onClose=${() => setManaging(false)} />`}

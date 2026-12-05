@@ -52,13 +52,6 @@
 .set-title { font-family: var(--font-title); font-weight: 600; font-size: .9rem; margin-bottom: .1rem; padding: 0; }
 .set-sub { font-family: var(--font-body); font-size: .7rem; font-weight: 400; margin-left: .35rem; }
 
-.img-pick { display: flex; gap: .7rem; align-items: flex-start; }
-.img-thumb {
-  width: 6rem; height: 4rem; flex: none; display: grid; place-items: center;
-  border: 1px solid var(--line-2); border-radius: var(--radius);
-  background: var(--surface) center / cover no-repeat; font-size: .7rem;
-}
-.img-pick-actions { display: flex; flex-direction: column; gap: .45rem; align-items: flex-start; }
 .mesh-preview { height: 4.5rem; border-radius: var(--radius); border: 1px solid var(--line); }
 
 .layout-editor { display: flex; flex-direction: column; gap: .4rem; user-select: none; -webkit-user-select: none; }
@@ -141,10 +134,49 @@
 }
 .link-icon-pick img { width: 100%; height: 100%; object-fit: cover; }
 .path { font-family: Consolas, monospace; font-size: .68rem; word-break: break-all; }
-.ver { font-size: .7rem; }
+.ver { font-size: .7rem; display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
 
-/* 이미지 편집기 */
-.ie-wrap { display: flex; flex-direction: column; gap: .8rem; }
+/* 받아 둔 새 버전에서 바뀐 점 */
+.upd-notes { margin: .1rem 0 .5rem; font-size: .76rem; }
+.upd-notes summary { cursor: pointer; font-weight: 700; padding: .15rem 0; }
+.upd-notes-text {
+  margin-top: .3rem; padding: .55rem .7rem; max-height: 11rem; overflow-y: auto;
+  white-space: pre-wrap; line-height: 1.5; border-radius: var(--radius-sm);
+  background: var(--surface); border: 1px solid var(--line);
+}
+
+/* 주요 단축키 일람: 머리 아래를 덮는 패널 */
+.settings-keys {
+  position: absolute; z-index: 5; left: .5rem; right: .5rem; top: 3rem; max-height: calc(100% - 3.5rem); overflow-y: auto;
+  padding: .3rem .9rem .9rem; background: var(--bg); border: 1px solid var(--line-2); border-radius: var(--radius);
+  box-shadow: var(--shadow); animation: pop-in .16s var(--ease); cursor: default;
+}
+.settings-keys-head { display: flex; align-items: center; justify-content: space-between; position: sticky; top: -.3rem; background: var(--bg); padding: .3rem 0 .2rem; }
+.keys-group + .keys-group { margin-top: .7rem; }
+.keys-group-title { font-size: .7rem; font-weight: 700; color: var(--text-2); margin-bottom: .3rem; letter-spacing: .02em; }
+.keys-list { display: grid; gap: .3rem; margin: 0; }
+.keys-row { display: grid; grid-template-columns: minmax(7.5rem, max-content) 1fr; align-items: center; gap: .7rem; font-size: .76rem; }
+.keys-row dt { display: flex; align-items: center; gap: .2rem; flex-wrap: wrap; }
+.keys-row dd { margin: 0; color: var(--text); }
+.keys-row kbd {
+  display: inline-block; min-width: 1.5rem; padding: .12rem .4rem; text-align: center;
+  font-family: inherit; font-size: .7rem; font-weight: 700; line-height: 1.3;
+  background: var(--surface); border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 5px;
+}
+.keys-plus { font-size: .66rem; color: var(--text-3); }
+
+/* 이미지 고르기 칸 · 편집기 — 배너 · 배경 · 날짜 칸 이미지 · 일기 사진이 모두 같은 모양 (ImageEditor.js) */
+.img-field { display: grid; gap: .6rem; }
+.img-field-preview {
+  display: flex; align-items: center; justify-content: center; min-height: 4.5rem; padding: .6rem;
+  border-radius: var(--radius); background: var(--surface);
+}
+.img-empty { font-size: .72rem; }
+.img-preview { position: relative; flex: none; max-width: 100%; overflow: hidden; border-radius: var(--radius-sm); box-shadow: 0 0 0 1px var(--line-2); background: var(--bg); }
+.img-field-actions { justify-content: center; }
+.img-field-controls { display: grid; gap: .6rem; }
+.ie-wrap { display: flex; flex-direction: column; gap: .6rem; }
+.ie-hint { margin: 0; text-align: center; }
 .ie-frame {
   position: relative; margin: 0 auto; overflow: hidden;
   border: 1px solid var(--line-2); border-radius: var(--radius-sm); background: var(--surface-2);

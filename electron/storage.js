@@ -76,15 +76,20 @@ class Storage {
     return path.join(this.assets, path.basename(decodeURIComponent(name)));
   }
 
-  /** state 에서 참조되지 않는 이미지·임시 파일 정리. force 가 아니면 하루 이상 된 파일만. 지운 용량(byte) 반환 */
+  /**
+   * state 에서 참조되지 않는 이미지·임시 파일 정리. 지운 용량(byte) 반환.
+   * 평소에는 하루 이상 된 파일만, force(캐시 정리)여도 10분 안에 만든 파일은 남긴다:
+   * 쓰는 중인 일기 · 일정 창에 넣고 아직 저장하지 않은 사진은 state 에 없기 때문
+   */
   gc(state, { force = false } = {}) {
     const json = JSON.stringify(state || {});
     const now = Date.now();
+    const keepFor = force ? 10 * 60 * 1000 : 86400000;
     let freed = 0;
     const remove = (file) => {
       try {
         const st = fs.statSync(file);
-        if (!force && now - st.mtimeMs < 86400000) return;
+        if (now - st.mtimeMs < keepFor) return;
         fs.unlinkSync(file);
         freed += st.size;
       } catch { /* 무시 */ }

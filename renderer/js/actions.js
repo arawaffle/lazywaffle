@@ -474,6 +474,36 @@ export function setDayImage(date, img) {
   });
 }
 
+/* ───────── 한톳일기장 ───────── */
+/**
+ * 그날 일기를 쓰거나 고친다. entry: { html, images, weather, mood }
+ * from: 고치던 일기의 원래 날짜 — 쓰는 중에 날짜를 바꿨으면 원래 날짜의 일기는 옮겨 간다
+ */
+export function saveDiary(date, entry, from = date) {
+  update((s) => {
+    const now = Date.now();
+    const prev = s.diaries[from] || s.diaries[date];
+    s.diaries = { ...s.diaries, [date]: { ...entry, createdAt: prev ? prev.createdAt : now, updatedAt: now } };
+    if (from !== date) delete s.diaries[from];
+  });
+}
+export function deleteDiary(date) {
+  let removed = null;
+  update((s) => {
+    removed = s.diaries[date] || null;
+    if (!removed) return;
+    s.diaries = { ...s.diaries };
+    delete s.diaries[date];
+  });
+  if (!removed) return;
+  bus.emit('toast', {
+    text: `${fmtKoDate(date)} 일기를 삭제했습니다.`,
+    undo: () => update((s) => {
+      if (!s.diaries[date]) s.diaries = { ...s.diaries, [date]: removed };
+    }),
+  });
+}
+
 /* ───────── 용돈기입장 ───────── */
 export function saveLedgerEntry(entry) {
   update((s) => {

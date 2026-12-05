@@ -62,7 +62,7 @@ const C = {
   RIDEV_INPUTSINK: 0x100,
   RI_MOUSE_LEFT_DOWN: 0x1, RI_MOUSE_LEFT_UP: 0x2,
   RI_MOUSE_WHEEL: 0x400, RI_MOUSE_HWHEEL: 0x800,
-  WH_MOUSE_LL: 14, WM_LBUTTONDOWN: 0x201, WM_LBUTTONUP: 0x202,
+  WH_MOUSE_LL: 14, WM_LBUTTONDOWN: 0x201, WM_LBUTTONUP: 0x202, WM_RBUTTONDOWN: 0x204, WM_RBUTTONUP: 0x205,
   SMTO_ABORTIFHUNG: 0x2,
   LVM_HITTEST: 0x1012,
 };
@@ -187,9 +187,11 @@ function modifierKeys() {
 }
 
 /**
- * 저수준 마우스 훅 (왼쪽 버튼만 다룬다). handler(msg, pt) 가 true 를 돌려주면 그 입력을 다른 창에 보내지 않는다.
+ * 저수준 마우스 훅 (왼쪽 · 오른쪽 버튼만 다룬다). handler(msg, pt) 가 true 를 돌려주면 그 입력을 다른 창에 보내지 않는다.
  * 앱이 처리할 클릭은 여기서 가로채, 탐색기 바탕화면이 선택 사각형을 그리거나 아이콘을 선택하지 않게 한다.
+ * (오른쪽 버튼은 앱이 요청한 동안 — 일정 복사 취소 — 만 가로챈다)
  */
+const HOOKED = new Set([C.WM_LBUTTONDOWN, C.WM_LBUTTONUP, C.WM_RBUTTONDOWN, C.WM_RBUTTONUP]);
 const hook = { handle: 0, cb: null, handler: null };
 function installMouseHook(handler) {
   hook.handler = handler;
@@ -198,7 +200,7 @@ function installMouseHook(handler) {
     hook.cb = koffi.register((code, wp, lp) => {
       try {
         const msg = Number(wp);
-        if (code >= 0 && hook.handler && (msg === C.WM_LBUTTONDOWN || msg === C.WM_LBUTTONUP)) {
+        if (code >= 0 && hook.handler && HOOKED.has(msg)) {
           const info = koffi.decode(lp, MSLLHOOKSTRUCT);
           if (hook.handler(msg, info.pt)) return 1;
         }

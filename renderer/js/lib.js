@@ -1,15 +1,10 @@
 // Preact + htm (빌드 없이 JSX 와 비슷한 템플릿 사용)
 import { h, render, Fragment, createContext } from '../vendor/preact.module.js';
-import {
-  useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, useContext, useReducer, useId,
-} from '../vendor/hooks.module.js';
+import { useState, useEffect, useLayoutEffect, useRef, useMemo, useContext, useId } from '../vendor/hooks.module.js';
 import htm from '../vendor/htm.module.js';
 
 export const html = htm.bind(h);
-export {
-  h, render, Fragment, createContext,
-  useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, useContext, useReducer, useId,
-};
+export { render, Fragment, createContext, useState, useEffect, useLayoutEffect, useRef, useMemo, useContext, useId };
 
 /** class 이름 조합 */
 export function cx(...args) {

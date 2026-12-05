@@ -2,13 +2,11 @@
 // 이 영역 밖의 빈 곳(위젯 사이 틈 · 배너 · 배경)에서 시작한 클릭은 탐색기로 넘어가서, 일반 바탕화면처럼
 // 아이콘을 끌어서 선택할 수 있다. Alt 를 누른 채 끌면 위젯 위에서도 선택된다 (main.js appOwnsClick).
 // 메인 프로세스의 마우스 훅은 클릭 순간 바로 판단해야 하므로(렌더러에 물어볼 수 없음) 영역을 미리 보내 둔다.
+// (편집 모드에서 이 영역 밖을 누르면 바탕화면으로 돌아가는 것도 같은 목록을 쓴다 — focus.js)
+import { APP_AREA as OWNED } from './focus.js';
+
 const shell = window.desk || null;
 
-// 앱이 받는 요소: 위젯 칸 · 위젯 옆 팝오버 · 설정 창 · 화면 도구 · 알림 · 링크 스티커 · 자유 배치 바로가기 등
-const OWNED = [
-  '.grid > .cell', '.popover', '.settings', '.banner-add', '.corner-tools', '.quit-confirm',
-  '.mode-badge', '.app-toast', '.hover-card', '.sticker.is-link', '.free-link',
-].join(',');
 // 이 상태에서는 화면 전체를 앱이 받는다 (스티커 · 바로가기 편집 중)
 const ALL = '.app.is-sticker-edit';
 
@@ -46,6 +44,15 @@ if (shell && shell.setHitMap) {
   setInterval(schedule, 2000);
   schedule();
 
+  // 앱이 우클릭을 받겠다고 한 동안(일정 복사 중) 바탕화면 모드의 우클릭: 그 자리 요소에 contextmenu 를 보낸다
+  if (shell.onRightPress) {
+    shell.onRightPress((p) => {
+      const x = Number(p && p.x) || 0;
+      const y = Number(p && p.y) || 0;
+      const el = document.elementFromPoint(x, y) || document.documentElement;
+      el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: x, clientY: y }));
+    });
+  }
   // 빈 곳 클릭을 탐색기로 넘겼을 때: 앱은 그 클릭을 받지 못하므로 '바깥을 눌렀다'만 알려 열린 팝오버 등이 닫히게 한다.
   // (어떤 위젯도 반응하지 않도록 문서 최상위에 보낸다)
   if (shell.onDesktopPress) {

@@ -17,6 +17,7 @@ export const WIDGETS = {
   links: { name: '바로가기', min: [1, 2] },
   timetable: { name: '하루 타임테이블', min: [3, 3] },
   ledger: { name: '용돈기입장', min: [3, 4] },
+  diary: { name: '한톳일기장', min: [3, 5] },
 };
 
 export const DEFAULT_LAYOUT = [
@@ -31,6 +32,7 @@ export const DEFAULT_LAYOUT = [
   { id: 'links', x: 11, y: 13, w: 1, h: 7, visible: true },
   { id: 'timetable', x: 5, y: 13, w: 6, h: 7, visible: true },
   { id: 'ledger', x: 8, y: 3, w: 4, h: 7, visible: false },
+  { id: 'diary', x: 8, y: 3, w: 4, h: 10, visible: false },
 ];
 
 /** 배너가 위/아래일 때(가로로 넓은 콘텐츠): 캘린더 · 체크리스트 · 메모를 3열로 */
@@ -46,6 +48,7 @@ export const DEFAULT_LAYOUT_WIDE = [
   { id: 'memo', x: 9, y: 5, w: 3, h: 12, visible: true },
   { id: 'links', x: 9, y: 17, w: 3, h: 3, visible: true },
   { id: 'ledger', x: 5, y: 14, w: 4, h: 6, visible: false },
+  { id: 'diary', x: 9, y: 5, w: 3, h: 12, visible: false },
 ];
 
 export const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -76,6 +79,7 @@ const DEFAULT_SETTINGS = {
   ddayDirection: 'auto', // D-DAY 나열 방향: auto(위젯 모양에 맞춤) · row · column
   ledgerOnCalendar: true, // 용돈기입장 하루 합계를 캘린더 날짜에 표시
   eventOpacity: 100, // 캘린더 일정 배경 불투명도(%) — 모든 일정에 일괄 적용
+  seenVersion: '', // 업데이트 내역을 마지막으로 본 버전 (이보다 새 버전으로 켜면 바뀐 점을 한 번 보여 준다 · WhatsNew.js)
 };
 
 /** 타임테이블: 요일 묶음(평일·주말 등)마다 일과 목록. 한 요일은 한 묶음에만 속한다 */
@@ -144,6 +148,7 @@ function defaultState() {
     ddayOrder: [], // D-DAY 위젯에서 끌어 정한 순서 (일정 id). 없는 일정은 가까운 날 순으로 뒤에
     ledger: [], // 용돈기입장 { id, date, amount, memo, method: card|check|cash(현금/페이), type: out|in|save(저축) }
     goals: [], // 이번 주 · 이번 달 목표 { id, scope: week|month, text, date(적은 날) }
+    diaries: {}, // 한톳일기장 { 'YYYY-MM-DD': { html(굵게·기울임·밑줄만), images: [{ src, fit, view }] (fit · view: 사진 편집기의 맞춤 · 위치 · 확대), weather, mood, createdAt, updatedAt } } — 하루 한 편
     dayImages: {}, // 캘린더 날짜 칸 이미지 { 'YYYY-MM-DD': { image, view, fit, size, pos, tone(자동 글자색), ink(직접 고른 글자색 | null) } }
     ...sampleData(),
   };
@@ -155,6 +160,8 @@ function migrate(saved) {
   if (!saved || typeof saved !== 'object') return base;
   const s = { ...base, ...saved };
   s.settings = { ...base.settings, ...(saved.settings || {}) };
+  // 업데이트 내역이 생기기 전(1.2.2 이하)부터 쓰던 데이터: 1.2.2 이후 바뀐 점을 한 번 보여 준다 (새로 설치한 경우는 보여 주지 않음)
+  if (!saved.settings || !('seenVersion' in saved.settings)) s.settings.seenVersion = '1.2.2';
   // 없앤 설정 (캘린더 표시 밀도는 항상 자동, 새 일정은 항상 날짜 숫자 클릭)
   delete s.settings.calendarDensity;
   delete s.settings.calendarClick;
@@ -184,6 +191,11 @@ function migrate(saved) {
     s.timetable.groups = [{ id: 'tg-all', name: '매일', days: [0, 1, 2, 3, 4, 5, 6], blocks: saved.timetable.blocks }];
   }
   delete s.timetable.blocks;
+  if (!s.diaries || typeof s.diaries !== 'object' || Array.isArray(s.diaries)) s.diaries = {};
+  // 1.2.3 개발판: 사진이 주소 문자열이던 일기 → { src }
+  Object.values(s.diaries).forEach((e) => {
+    if (e && Array.isArray(e.images)) e.images = e.images.map((p) => (typeof p === 'string' ? { src: p } : p)).filter((p) => p && p.src);
+  });
   s.pomodoro = { ...DEFAULT_POMODORO, ...(saved.pomodoro || {}) };
   // 결제 수단은 카드 · 체크 · 현금/페이 (현금과 페이는 한 칸 'cash'. 잠깐 쓰던 'pay' 는 거기로)
   s.ledger = (s.ledger || []).map((x) => (['card', 'check', 'cash'].includes(x.method) ? x : { ...x, method: x.method === 'pay' ? 'cash' : 'card' }));

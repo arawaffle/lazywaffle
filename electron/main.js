@@ -270,6 +270,9 @@ function lift(why = '') {
   if (mode === 'wallpaper' && w32) {
     const fg = w32.api.GetForegroundWindow();
     if (fg !== hwnd && fg !== taskbarHwnd) prevForeground = fg;
+    // 올라가기 전에 바탕화면 위에 다른 창이 떠 있었는지: 있으면 편집 모드를 이어서 유지하고(내려가면 그 창들이 확 덮이므로),
+    // 없으면 예전처럼 입력이 끝나는 대로 곧바로 내려간다 (focus.js). 올라간 뒤에는 앱이 맨 위라 잴 수 없어 지금 잰다
+    win.webContents.send('desk:editKeep', othersOnScreen());
     w32.api.SetParent(hwnd, 0);
     setFrameStyles(true);
     const phys = physicalBounds(targetDisplay());
@@ -304,7 +307,7 @@ function scheduleEmbed(onlyIfBlurred) {
 }
 
 /* ───────── mouse forwarding (wallpaper 모드 전용) ───────── */
-const mouse = { pressed: false, viaHook: false, passing: false, hookSeenAt: 0, hovering: false, lastDown: 0, lastX: 0, lastY: 0, clicks: 0, moveTimer: null };
+const mouse = { pressed: false, viaHook: false, passing: false, rightTaken: false, hookSeenAt: 0, hovering: false, lastDown: 0, lastX: 0, lastY: 0, clicks: 0, moveTimer: null };
 
 /**
  * 앱이 마우스를 받아야 하는 영역 (렌더러 hitmap.js 가 보낸 위젯 · 팝업 등의 사각형, CSS px).
@@ -391,6 +394,7 @@ function pressUp(c) {
  * 탐색기가 같은 클릭으로 선택 사각형을 그려 앱 안의 끌기와 겹치지 않게 하기 위함.
  */
 function onHookButton(msg, pt) {
+  if (msg === w32.C.WM_RBUTTONDOWN || msg === w32.C.WM_RBUTTONUP) return onHookRight(msg, pt);
   mouse.hookSeenAt = Date.now();
   const c = toClient(pt);
   if (msg === w32.C.WM_LBUTTONUP) {
@@ -407,6 +411,25 @@ function onHookButton(msg, pt) {
     return false;
   }
   pressDown(c, true);
+  return true;
+}
+
+/**
+ * 오른쪽 버튼: 평소에는 탐색기 몫(바탕화면 메뉴)이다. 렌더러가 우클릭을 받겠다고 한 동안(일정 복사 중 → 우클릭으로 취소)만
+ * 앱 화면 위의 우클릭을 가로채 렌더러에 알린다. 아이콘 위는 계속 탐색기 몫.
+ */
+let rightCapture = false;
+function onHookRight(msg, pt) {
+  if (msg === w32.C.WM_RBUTTONUP) {
+    if (!mouse.rightTaken) return false;
+    mouse.rightTaken = false;
+    return true;
+  }
+  if (!rightCapture || mode !== 'wallpaper') return false;
+  const c = toClient(pt);
+  if (!c.inside || !w32.isDesktopAt(pt, hwnd) || w32.desktopIconAt(pt)) return false;
+  mouse.rightTaken = true;
+  if (win && !win.isDestroyed()) win.webContents.send('desk:rightPress', { x: c.x, y: c.y });
   return true;
 }
 
@@ -491,6 +514,7 @@ function installMouseForwarding() {
     noteForeground();
     // 안전망: 탐색기에 넘긴 누름의 '뗌'을 놓쳤으면(버튼이 하나도 안 눌려 있음) 풀어 준다 (좌우 버튼을 바꾼 마우스도 고려해 둘 다 본다)
     if (mouse.passing && !(w32.api.GetAsyncKeyState(0x01) & 0x8000) && !(w32.api.GetAsyncKeyState(0x02) & 0x8000)) mouse.passing = false;
+    if (mouse.rightTaken && !(w32.api.GetAsyncKeyState(0x02) & 0x8000)) mouse.rightTaken = false;
     // 탐색기에 넘긴 끌기 중에도 '뗌'을 받아야 하므로 훅 · Raw Input 을 유지한다
     let want = mouse.pressed || mouse.passing;
     if (!want && mode === 'wallpaper') {
@@ -554,6 +578,21 @@ function isCovered() {
   return pts.every(([fx, fy]) => !w32.isDesktopAt({ x: Math.round(wa.x + wa.width * fx), y: Math.round(wa.y + wa.height * fy) }, hwnd));
 }
 
+/**
+ * 이 앱의 모니터 작업 영역에 다른 프로그램 창이 하나라도 보이는지 (반쯤 띄운 브라우저 · 메신저 등).
+ * 8×6 격자 지점 중 하나라도 바탕화면이 아니면 있다고 본다. 최소화된 창 · 다른 모니터의 창 · 작업표시줄은 세지 않는다.
+ */
+function othersOnScreen() {
+  const wa = screen.dipToScreenRect(null, targetDisplay().workArea);
+  for (let gy = 0; gy < 6; gy++) {
+    for (let gx = 0; gx < 8; gx++) {
+      const pt = { x: Math.round(wa.x + (wa.width * (gx + 0.5)) / 8), y: Math.round(wa.y + (wa.height * (gy + 0.5)) / 6) };
+      if (!w32.isDesktopAt(pt, hwnd)) return true;
+    }
+  }
+  return false;
+}
+
 /* ───────── window ───────── */
 function createWindow() {
   const d = targetDisplay();
@@ -595,6 +634,7 @@ function createWindow() {
   // 화면을 다시 불러오는 동안은 영역을 모르므로 전체를 앱이 받는다 (hitmap.js 가 곧 다시 보냄)
   win.webContents.on('did-start-loading', () => {
     hitMap = { all: true, rects: [] };
+    rightCapture = false;
   });
   win.webContents.on('render-process-gone', (e, d) => {
     log('render process gone ' + d.reason);
@@ -880,6 +920,7 @@ function registerIpc() {
   ipcMain.on('desk:requestFocus', () => lift('renderer'));
   ipcMain.on('desk:releaseFocus', () => scheduleEmbed(false));
   ipcMain.on('desk:hitMap', (e, m) => setHitMap(m));
+  ipcMain.on('desk:rightCapture', (e, on) => { rightCapture = on === true; });
   ipcMain.on('desk:setWallpaperMode', (e, on) => setWallpaperMode(on));
   ipcMain.on('desk:setAutostart', (e, on) => setAutostart(on));
   ipcMain.on('desk:openDataDir', () => shell.openPath(storage.dir));
